@@ -2,7 +2,8 @@
 import { useSyncExternalStore } from "react";
 import type { FreightMode } from "./order-rules";
 import type { ShippingQuote } from "./shipping";
-import { getVisitorLocation, useSettings, waLink } from "./api";
+import { getVisitorLocation, locateByCoords, useSettings, waLink } from "./api";
+import { parseGeoJs } from "./shipping";
 import { getStore, mainStore, type GroupStore } from "@/config/store";
 
 export type DeliveryLocation = {
@@ -44,8 +45,21 @@ export function startDeliveryLocation() {
   notify();
   if (current) return;
   getVisitorLocation()
+    .catch(() => null)
+    .then(async (l) => l ?? (await locationFromBrowser()))
     .then((l) => { if (l && !current) setDeliveryLocation({ source: "ip", ...l }); })
     .catch(() => { /* sem localização: o cliente informa o CEP */ });
+}
+
+/** Plano B: o próprio navegador consulta o GeoJS (cidade aproximada pelo IP) e o servidor acha a loja. */
+async function locationFromBrowser() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 3000);
+  try {
+    const r = await fetch("https://get.geojs.io/v1/ip/geo.json", { signal: ctl.signal });
+    const place = r.ok ? parseGeoJs(await r.json()) : null;
+    return place ? await locateByCoords(place) : null;
+  } catch { return null; } finally { clearTimeout(timer); }
 }
 
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };

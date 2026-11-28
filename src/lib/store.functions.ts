@@ -90,7 +90,7 @@ const geoCache = new Map<string, { at: number; place: import("./shipping").IpPla
  * se a hospedagem não repassar, consulta o GeoJS com o IP (o IP não é gravado).
  */
 export const getVisitorLocation = createServerFn({ method: "GET" }).handler(async (): Promise<VisitorLocation | null> => {
-  const { lookupIp, storesByDistance } = await import("./shipping");
+  const { lookupIp } = await import("./shipping");
   let geo: CfGeo | undefined;
   try { geo = (getRequest() as Request & { cf?: CfGeo }).cf; } catch { geo = undefined; }
   let city = decodeURIComponent(geo?.city ?? getRequestHeader("cf-ipcity") ?? "").trim();
@@ -107,13 +107,30 @@ export const getVisitorLocation = createServerFn({ method: "GET" }).handler(asyn
     if (!place) return null;
     ({ city, uf, lat, lon } = place);
   }
+  return locationFor(city, uf, lat, lon);
+});
+
+/** Loja mais perto, distância e frete para uma coordenada aproximada. */
+async function locationFor(city: string, uf: string, lat: number, lon: number): Promise<VisitorLocation> {
+  const { storesByDistance } = await import("./shipping");
   const { getSettings } = await import("./store.server");
   const s = shippingSettings(await getSettings());
   const near = storesByDistance({ lat, lon })[0]!;
   const distanceKm = Math.round(near.km * s.road_factor);
   const { mode } = freightFor(distanceKm, s);
   return { city, uf, distanceKm, mode, codAvailable: distanceKm <= s.pay_on_delivery_max_km, storeSlug: near.store.slug };
-});
+}
+
+/**
+ * Quando a hospedagem não repassa o IP, o navegador do visitante consulta o GeoJS
+ * e manda só a cidade e as coordenadas aproximadas; aqui calculamos a loja e o frete.
+ */
+export const locateByCoords = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    city: z.string().trim().min(1).max(100), uf: z.string().trim().length(2),
+    lat: z.number().min(-34).max(6), lon: z.number().min(-74).max(-34),
+  }).parse(d))
+  .handler(async ({ data }) => locationFor(data.city, data.uf.toUpperCase(), data.lat, data.lon));
 
 // ---------- Pedido ----------
 

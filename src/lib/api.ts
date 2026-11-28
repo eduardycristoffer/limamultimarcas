@@ -4,7 +4,7 @@ import { products as staticProducts, type Product } from "@/data/products";
 import { paymentConfig, shippingConfig, store } from "@/config/store";
 import {
   createOrder as createOrderFn, getCatalog, getOrderPublic as getOrderPublicFn, getPublicSettings, getVisitorLocation as getVisitorLocationFn,
-  quoteShipping as quoteShippingFn, switchToPayOnDelivery as switchToPayOnDeliveryFn,
+  quoteShipping as quoteShippingFn, switchToPayOnDelivery as switchToPayOnDeliveryFn, locateByCoords as locateByCoordsFn,
   type CatalogItem, type CreateOrderInput, type PublicSettings,
 } from "./store.functions";
 import { DEFAULT_RATES, installmentPlan, type Installment } from "./order-rules";
@@ -48,6 +48,7 @@ export const quoteShipping = (cep: string) => quoteShippingFn({ data: { cep } })
 export const createOrder = (input: CreateOrderInput) => createOrderFn({ data: input });
 export const getOrderPublic = (orderNumber: string, token: string) => getOrderPublicFn({ data: { orderNumber, token } });
 export const getVisitorLocation = () => getVisitorLocationFn();
+export const locateByCoords = (p: { city: string; uf: string; lat: number; lon: number }) => locateByCoordsFn({ data: p });
 export const switchToPayOnDelivery = (orderNumber: string, token: string, codMethod?: string) => switchToPayOnDeliveryFn({ data: { orderNumber, token, codMethod } });
 
 export function waLink(number: string, text: string): string | null {
