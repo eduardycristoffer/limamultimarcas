@@ -163,6 +163,111 @@ export const products: Product[] = [
       ],
     },
   },
+  // ---------- Modelos novos (fotos reais da loja + foto still de estúdio feita no Magnific a partir delas) ----------
+  // Só aparecem no site quando ganham preço e estoque no painel (tabela products). Ficha técnica: só o que a
+  // fabricante publica (Conduzza) ou o que se vê nas fotos. Nada de "sem CNH" sem confirmação da loja.
+  novo({
+    slug: "conduzza-tokyo", name: "Conduzza Tokyo", title: "Scooter Elétrica Conduzza Tokyo 72V 1000W Até 80 km",
+    category: "Scooters elétricas", color: "Branca", hex: "#f4f4f4",
+    highlights: ["Motor de 1.000 W", "Até 80 km de autonomia", "Bateria 72 V 20 Ah", "Freio a disco hidráulico nas duas rodas", "Baú interno e marcha a ré"],
+    badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 80 km" }, { icon: "disc", label: "Freio a disco" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [
+      { label: "Marca", value: "Conduzza" }, { label: "Potência do motor", value: "1.000 W" }, { label: "Bateria", value: "72 V 20 Ah" },
+      { label: "Velocidade máxima", value: "32 km/h" }, { label: "Autonomia", value: "Até 80 km" }, { label: "Carga máxima", value: "150 kg" },
+      { label: "Freios", value: "Disco hidráulico nas duas rodas" }, { label: "Itens", value: "Baú interno, marcha a ré" }, { label: "Fonte da ficha", value: "Site da fabricante (Conduzza)" },
+    ],
+    reviews: {
+      source: "Mercado Livre",
+      url: "https://produto.mercadolivre.com.br/MLB-4084298137-scooter-moto-eletrica-conduzza-1000-watts-tokyo-_JM",
+      rating: 5, total: 11, checkedAt: "nov/2026",
+      comments: [
+        { stars: 5, text: "Bonita, confortável e prática. Bateria durável. Sobe ladeiras íngremes com 1 pessoa (testado com 80 kg), mas com 2 pessoas não sobe.", when: "mar/2026" },
+        { stars: 5, text: "Muito top valeu a pena.", when: "2025" },
+        { stars: 5, text: "Ela é perfeita. Amei demais. Parece uma bis.", when: "2025" },
+        { stars: 5, text: "Lindo demais amei.", when: "2025" },
+        { stars: 5, text: "Muitoo linda mesmo perfeita.", when: "2025" },
+      ],
+    },
+  }),
+  novo({
+    slug: "conduzza-vegas", name: "Conduzza Vegas", title: "Scooter Elétrica Chopper Conduzza Vegas 1000W Pneu Largo",
+    category: "Scooters elétricas", color: "Verde", hex: "#3f5a35",
+    highlights: ["Motor de 1.000 W", "Até 60 km de autonomia", "Bateria de lítio 60 V 20 Ah removível", "Pneus largos 225/40-10", "Banco com encosto e pedaleira"],
+    badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 60 km" }, { icon: "seat", label: "Encosto" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [
+      { label: "Marca", value: "Conduzza" }, { label: "Potência do motor", value: "1.000 W" }, { label: "Bateria", value: "Lítio (LFP) 60 V 20 Ah, removível" },
+      { label: "Velocidade máxima", value: "32 km/h" }, { label: "Autonomia", value: "Até 60 km" }, { label: "Carga máxima", value: "150 kg" },
+      { label: "Pneus", value: "225/40-10" }, { label: "Itens", value: "Encosto, pedaleira" }, { label: "Fonte da ficha", value: "Site da fabricante (Conduzza)" },
+    ],
+  }),
+  novo({
+    slug: "conduzza-sydney", name: "Conduzza Sydney", title: "Triciclo Elétrico Conduzza Sydney 1000W 3 Lugares com Baú",
+    category: "Triciclos elétricos", color: "Branco e preto", hex: "#f4f4f4",
+    highlights: ["Três lugares", "Motor de 1.000 W", "Até 60 km de autonomia", "Baú interno, bagageiro com chave e cesto", "Marcha a ré"],
+    badges: [{ icon: "seat", label: "3 lugares" }, { icon: "zap", label: "1.000 W" }, { icon: "box", label: "Baú" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [
+      { label: "Marca", value: "Conduzza" }, { label: "Potência do motor", value: "1.000 W" }, { label: "Bateria", value: "60 V 20 Ah" },
+      { label: "Velocidade máxima", value: "32 km/h" }, { label: "Autonomia", value: "Até 60 km" }, { label: "Carga máxima", value: "180 kg" },
+      { label: "Lugares", value: "3" }, { label: "Itens", value: "Baú interno, bagageiro com chave, cesto, marcha a ré" }, { label: "Fonte da ficha", value: "Site da fabricante (Conduzza)" },
+    ],
+  }),
+  novo({
+    slug: "conduzza-rio", name: "Conduzza Rio", title: "Scooter Elétrica Conduzza Rio 800W com Cesto",
+    category: "Scooters elétricas", color: "Prata", hex: "#b9bcc4",
+    highlights: ["Motor de 800 W", "Até 40 km de autonomia", "Bateria de lítio 48 V 20 Ah removível", "Cesto dianteiro", "Banco com regulagem de altura e pedaleira"],
+    badges: [{ icon: "zap", label: "800 W" }, { icon: "battery", label: "Até 40 km" }, { icon: "basket", label: "Cesto" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [
+      { label: "Marca", value: "Conduzza" }, { label: "Potência do motor", value: "800 W" }, { label: "Bateria", value: "Lítio (LFP) 48 V 20 Ah, removível" },
+      { label: "Velocidade máxima", value: "32 km/h" }, { label: "Autonomia", value: "Até 40 km" }, { label: "Carga máxima", value: "120 kg" },
+      { label: "Itens", value: "Cesto, banco com regulagem de altura, pedaleira" }, { label: "Fonte da ficha", value: "Site da fabricante (Conduzza)" },
+    ],
+  }),
+  novo({
+    slug: "foston-cesta-dois-lugares", name: "Foston com Cesta", title: "Scooter Elétrica Foston Branca com Cesta e Dois Lugares",
+    category: "Scooters elétricas", color: "Branca", hex: "#f4f4f4",
+    highlights: ["Cesta dianteira", "Banco para duas pessoas com encosto", "Painel digital", "Zero gasolina: você só carrega a bateria"],
+    badges: [{ icon: "basket", label: "Cesta" }, { icon: "seat", label: "2 lugares" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [{ label: "Marca", value: "Foston" }, { label: "Cesta dianteira", value: "Sim" }, { label: "Lugares", value: "2, com encosto" }],
+  }),
+  novo({
+    slug: "mini-chopper-pneu-largo", name: "Mini Chopper Pneu Largo", title: "Scooter Elétrica Mini Chopper Pneu Largo New E-Bike",
+    category: "Scooters elétricas", color: "Preta com pneus azuis", hex: "#1c1c1e",
+    highlights: ["Pneus largos", "Banco com encosto", "Farol redondo", "Freio a disco dianteiro", "Zero gasolina: você só carrega a bateria"],
+    badges: [{ icon: "seat", label: "Encosto" }, { icon: "disc", label: "Freio a disco" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [{ label: "Marca", value: "New E-Bike" }, { label: "Pneus", value: "Largos" }, { label: "Encosto", value: "Sim" }],
+  }),
+  novo({
+    slug: "fat-bike-banco-marrom", name: "Fat Bike Elétrica", title: "Bicicleta Elétrica Fat Bike Banco Marrom New E-Bike",
+    category: "Bicicletas elétricas", color: "Preta com banco marrom", hex: "#1c1c1e",
+    highlights: ["Pneus fat (largos)", "Banco marrom comprido", "Pedais", "Suspensão traseira", "Painel digital"],
+    badges: [{ icon: "seat", label: "Banco longo" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [{ label: "Marca", value: "New E-Bike" }, { label: "Pneus", value: "Fat (largos)" }, { label: "Pedais", value: "Sim" }],
+  }),
+  novo({
+    slug: "triciclo-chopper", name: "Triciclo Chopper", title: "Triciclo Elétrico Chopper com Cesto Traseiro",
+    category: "Triciclos elétricos", color: "Preto", hex: "#1c1c1e",
+    highlights: ["Três rodas: mais estabilidade", "Cesto traseiro", "Pneus largos", "Painel digital"],
+    badges: [{ icon: "basket", label: "Cesto" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [{ label: "Marca", value: "Shineray" }, { label: "Rodas", value: "3" }, { label: "Cesto traseiro", value: "Sim" }],
+  }),
+  novo({
+    slug: "scooter-urbana-branca", name: "Scooter Urbana Branca", title: "Scooter Elétrica Urbana Branca com Pedais",
+    category: "Scooters elétricas", color: "Branca", hex: "#f4f4f4",
+    highlights: ["Banco para duas pessoas com encosto", "Pedais", "Zero gasolina: você só carrega a bateria"],
+    badges: [{ icon: "seat", label: "2 lugares" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [{ label: "Pedais", value: "Sim" }, { label: "Lugares", value: "2, com encosto" }],
+  }),
 ];
+
+/** Modelo novo com as fotos da loja: still de estúdio (01) + 5 fotos reais (02 a 06). Preço e estoque vêm do banco. */
+function novo(d: Pick<Product, "slug" | "name" | "title" | "category" | "color" | "highlights" | "badges" | "specs"> & { hex: string; reviews?: MarketplaceReviews }): Product {
+  const fotos = Array.from({ length: 6 }, (_, i) => `/img/novos/${d.slug}/${String(i + 1).padStart(2, "0")}.jpg`);
+  const { hex, ...rest } = d;
+  return {
+    ...rest, price: 0, condition: "Novo", stock: 0, badge: "Novidade",
+    images: { white: fotos[0]!, studio: fotos[0]!, street: fotos[1]! },
+    colors: [{ name: d.color, hex, photos: fotos }],
+  };
+}
 
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);

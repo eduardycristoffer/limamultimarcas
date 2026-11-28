@@ -86,7 +86,8 @@ function Hero({ products }: { products: LiveProduct[] }) {
   const codOn = codIsOn(s);
   const order = ["cappuccino", "foston-gt6x", "foston-x15-max", "scooter-500w"];
   const rank = (slug: string) => { const i = order.indexOf(slug); return i < 0 ? order.length : i; };
-  const list = [...products].sort((a, b) => rank(a.slug) - rank(b.slug));
+  // Só os modelos com foto de rua (16:9) entram no destaque; os outros aparecem na vitrine.
+  const list = products.filter((p) => order.includes(p.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
   const [active, setActive] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Bike, Home, MapPin, MessageCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { store, storeMapsUrl, stores } from "@/config/store";
 import { useNearestStore, useWhatsAppLink } from "@/lib/location";
-import { products } from "@/data/products";
+import { catalogQuery, mergeCatalog } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /** Barra inferior (só no celular), translúcida: Início, Motos, Atendimento, Loja. */
@@ -39,6 +40,9 @@ export const HotBadge = ({ children, className }: { children: ReactNode; classNa
 
 export function SiteFooter() {
   const near = useNearestStore();
+  // Só os modelos à venda (com preço no painel).
+  const { data } = useQuery(catalogQuery);
+  const products = data ? mergeCatalog(data) : [];
   const byUf = ["MG", "GO", "BA"].map((uf) => ({ uf, list: stores.filter((x) => x.uf === uf) })).filter((g) => g.list.length);
   const head = "mb-2 text-[12px] font-semibold text-foreground";
   return (
