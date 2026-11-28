@@ -35,6 +35,8 @@ export type Database = {
       orders: {
         Row: {
           admin_notes: string | null
+          asaas_invoice_url: string | null
+          asaas_payment_id: string | null
           balance_cents: number
           canceled_at: string | null
           capi_purchase_sent_at: string | null
@@ -43,6 +45,7 @@ export type Database = {
           client_ip: string | null
           client_user_agent: string | null
           cod_method: string | null
+          color: string | null
           complement: string | null
           created_at: string
           customer_cpf: string
@@ -61,6 +64,7 @@ export type Database = {
           freight_cents: number
           freight_mode: string | null
           id: string
+          installment_count: number | null
           meta_event_id: string | null
           number: string | null
           order_number: string
@@ -74,6 +78,7 @@ export type Database = {
           src: string | null
           status: string
           stock_reserved: boolean
+          store_slug: string | null
           street: string | null
           subtotal_cents: number
           total_cents: number
@@ -91,6 +96,8 @@ export type Database = {
         }
         Insert: {
           admin_notes?: string | null
+          asaas_invoice_url?: string | null
+          asaas_payment_id?: string | null
           balance_cents?: number
           canceled_at?: string | null
           capi_purchase_sent_at?: string | null
@@ -99,6 +106,7 @@ export type Database = {
           client_ip?: string | null
           client_user_agent?: string | null
           cod_method?: string | null
+          color?: string | null
           complement?: string | null
           created_at?: string
           customer_cpf: string
@@ -117,6 +125,7 @@ export type Database = {
           freight_cents?: number
           freight_mode?: string | null
           id?: string
+          installment_count?: number | null
           meta_event_id?: string | null
           number?: string | null
           order_number: string
@@ -130,6 +139,7 @@ export type Database = {
           src?: string | null
           status: string
           stock_reserved?: boolean
+          store_slug?: string | null
           street?: string | null
           subtotal_cents: number
           total_cents: number
@@ -147,6 +157,8 @@ export type Database = {
         }
         Update: {
           admin_notes?: string | null
+          asaas_invoice_url?: string | null
+          asaas_payment_id?: string | null
           balance_cents?: number
           canceled_at?: string | null
           capi_purchase_sent_at?: string | null
@@ -155,6 +167,7 @@ export type Database = {
           client_ip?: string | null
           client_user_agent?: string | null
           cod_method?: string | null
+          color?: string | null
           complement?: string | null
           created_at?: string
           customer_cpf?: string
@@ -173,6 +186,7 @@ export type Database = {
           freight_cents?: number
           freight_mode?: string | null
           id?: string
+          installment_count?: number | null
           meta_event_id?: string | null
           number?: string | null
           order_number?: string
@@ -186,6 +200,7 @@ export type Database = {
           src?: string | null
           status?: string
           stock_reserved?: boolean
+          store_slug?: string | null
           street?: string | null
           subtotal_cents?: number
           total_cents?: number
@@ -259,6 +274,7 @@ export type Database = {
       }
       store_settings: {
         Row: {
+          asaas_env: string
           card_enabled: boolean
           cod_enabled: boolean
           cod_methods: string[]
@@ -281,6 +297,7 @@ export type Database = {
           whatsapp_number: string
         }
         Insert: {
+          asaas_env?: string
           card_enabled?: boolean
           cod_enabled?: boolean
           cod_methods?: string[]
@@ -303,6 +320,7 @@ export type Database = {
           whatsapp_number?: string
         }
         Update: {
+          asaas_env?: string
           card_enabled?: boolean
           cod_enabled?: boolean
           cod_methods?: string[]

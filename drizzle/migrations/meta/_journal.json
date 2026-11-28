@@ -15,6 +15,13 @@
       "when": 1795145671492,
       "tag": "0001_deposit_installments_meta",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795886911571,
+      "tag": "0002_orders_asaas_color_store",
+      "breakpoints": true
     }
   ]
 }
