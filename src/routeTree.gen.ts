@@ -20,7 +20,7 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminConfiguracoesRouteImport } from './routes/_authenticated/admin.configuracoes'
 import { Route as AuthenticatedAdminPedidosRouteImport } from './routes/_authenticated/admin.pedidos'
 import { Route as AuthenticatedAdminProdutosRouteImport } from './routes/_authenticated/admin.produtos'
-import { Route as ApiPublicVegaWebhookRouteImport } from './routes/api/public/vega-webhook'
+import { Route as ApiPublicAsaasWebhookRouteImport } from './routes/api/public/asaas-webhook'
 import { Route as AuthenticatedAdminPedidoNumeroRouteImport } from './routes/_authenticated/admin.pedido.$numero'
 
 const IndexRoute = IndexRouteImport.update({
@@ -80,9 +80,9 @@ const AuthenticatedAdminProdutosRoute =
     path: '/admin/produtos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ApiPublicVegaWebhookRoute = ApiPublicVegaWebhookRouteImport.update({
-  id: '/api/public/vega-webhook',
-  path: '/api/public/vega-webhook',
+const ApiPublicAsaasWebhookRoute = ApiPublicAsaasWebhookRouteImport.update({
+  id: '/api/public/asaas-webhook',
+  path: '/api/public/asaas-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminPedidoNumeroRoute =
@@ -102,7 +102,7 @@ export interface FileRoutesByFullPath {
   '/admin/configuracoes': typeof AuthenticatedAdminConfiguracoesRoute
   '/admin/pedidos': typeof AuthenticatedAdminPedidosRoute
   '/admin/produtos': typeof AuthenticatedAdminProdutosRoute
-  '/api/public/vega-webhook': typeof ApiPublicVegaWebhookRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/pedido/$numero': typeof AuthenticatedAdminPedidoNumeroRoute
 }
@@ -116,7 +116,7 @@ export interface FileRoutesByTo {
   '/admin/configuracoes': typeof AuthenticatedAdminConfiguracoesRoute
   '/admin/pedidos': typeof AuthenticatedAdminPedidosRoute
   '/admin/produtos': typeof AuthenticatedAdminProdutosRoute
-  '/api/public/vega-webhook': typeof ApiPublicVegaWebhookRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/pedido/$numero': typeof AuthenticatedAdminPedidoNumeroRoute
 }
@@ -132,7 +132,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/configuracoes': typeof AuthenticatedAdminConfiguracoesRoute
   '/_authenticated/admin/pedidos': typeof AuthenticatedAdminPedidosRoute
   '/_authenticated/admin/produtos': typeof AuthenticatedAdminProdutosRoute
-  '/api/public/vega-webhook': typeof ApiPublicVegaWebhookRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/pedido/$numero': typeof AuthenticatedAdminPedidoNumeroRoute
 }
@@ -148,7 +148,7 @@ export interface FileRouteTypes {
     | '/admin/configuracoes'
     | '/admin/pedidos'
     | '/admin/produtos'
-    | '/api/public/vega-webhook'
+    | '/api/public/asaas-webhook'
     | '/admin/'
     | '/admin/pedido/$numero'
   fileRoutesByTo: FileRoutesByTo
@@ -162,7 +162,7 @@ export interface FileRouteTypes {
     | '/admin/configuracoes'
     | '/admin/pedidos'
     | '/admin/produtos'
-    | '/api/public/vega-webhook'
+    | '/api/public/asaas-webhook'
     | '/admin'
     | '/admin/pedido/$numero'
   id:
@@ -177,7 +177,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/configuracoes'
     | '/_authenticated/admin/pedidos'
     | '/_authenticated/admin/produtos'
-    | '/api/public/vega-webhook'
+    | '/api/public/asaas-webhook'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/pedido/$numero'
   fileRoutesById: FileRoutesById
@@ -190,7 +190,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   MotoSlugRoute: typeof MotoSlugRoute
   PedidoIdRoute: typeof PedidoIdRoute
-  ApiPublicVegaWebhookRoute: typeof ApiPublicVegaWebhookRoute
+  ApiPublicAsaasWebhookRoute: typeof ApiPublicAsaasWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,11 +272,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminProdutosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/vega-webhook': {
-      id: '/api/public/vega-webhook'
-      path: '/api/public/vega-webhook'
-      fullPath: '/api/public/vega-webhook'
-      preLoaderRoute: typeof ApiPublicVegaWebhookRouteImport
+    '/api/public/asaas-webhook': {
+      id: '/api/public/asaas-webhook'
+      path: '/api/public/asaas-webhook'
+      fullPath: '/api/public/asaas-webhook'
+      preLoaderRoute: typeof ApiPublicAsaasWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/pedido/$numero': {
@@ -316,7 +316,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   MotoSlugRoute: MotoSlugRoute,
   PedidoIdRoute: PedidoIdRoute,
-  ApiPublicVegaWebhookRoute: ApiPublicVegaWebhookRoute,
+  ApiPublicAsaasWebhookRoute: ApiPublicAsaasWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

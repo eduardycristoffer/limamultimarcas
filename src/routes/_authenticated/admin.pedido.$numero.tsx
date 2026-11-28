@@ -1,3 +1,4 @@
+import { getStore } from "@/config/store";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,7 +41,7 @@ function OrderDetail() {
           o.paid_at && { at: o.paid_at, label: "Pagamento confirmado" },
           o.delivered_at && { at: o.delivered_at, label: "Entregue" },
           o.canceled_at && { at: o.canceled_at, label: "Cancelado" },
-          ...q.data.events.map((e) => ({ at: e.created_at, label: `Aviso da Vega (${e.result})` })),
+          ...q.data.events.map((e) => ({ at: e.created_at, label: `Aviso de pagamento (${e.result})` })),
         ].filter(Boolean).sort((a, b) => (a as { at: string }).at.localeCompare((b as { at: string }).at)) as { at: string; label: string }[];
         return (
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -55,7 +56,7 @@ function OrderDetail() {
                     <AlertDialog>
                       <AlertDialogTrigger asChild><Button variant="outline" className="h-11">Cancelar pedido</Button></AlertDialogTrigger>
                       <AlertDialogContent>
-                        <AlertDialogHeader><AlertDialogTitle>Cancelar o pedido {o.order_number}?</AlertDialogTitle><AlertDialogDescription>Se o estoque já foi baixado, ele volta para o produto. Isso não estorna pagamentos na Vega.</AlertDialogDescription></AlertDialogHeader>
+                        <AlertDialogHeader><AlertDialogTitle>Cancelar o pedido {o.order_number}?</AlertDialogTitle><AlertDialogDescription>Se o estoque já foi baixado, ele volta para o produto. Isso não estorna pagamentos no Asaas: faça o estorno no painel do Asaas.</AlertDialogDescription></AlertDialogHeader>
                         <AlertDialogFooter><AlertDialogCancel>Voltar</AlertDialogCancel><AlertDialogAction onClick={() => act("cancelado")}>Cancelar pedido</AlertDialogAction></AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
@@ -70,10 +71,11 @@ function OrderDetail() {
               </Card>
               <Card title="Entrega">
                 <p className="text-sm font-semibold">{o.delivery_method === "full" ? "Entrega FULL Lima" : "Retirar na loja"}{o.distance_km != null && ` · ~${o.distance_km} km`}</p>
+                {o.store_slug && <p className="text-sm">Loja: <strong>{getStore(o.store_slug)?.name ?? o.store_slug}</strong></p>}
                 <p className="text-sm text-muted-foreground">{o.street}, {o.number}{o.complement ? ` — ${o.complement}` : ""} · {o.district} · {o.city}/{o.uf} · CEP {o.cep}</p>
               </Card>
               <Card title="Produto e valores">
-                <p className="text-sm">{o.quantity}× {o.product_name} — {money(o.unit_price_cents)} cada</p>
+                <p className="text-sm">{o.quantity}× {o.product_name}{o.color ? ` (${o.color})` : ""} — {money(o.unit_price_cents)} cada</p>
                 <dl className="mt-2 space-y-1 text-sm">
                   <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(o.subtotal_cents)}</dd></div>
                   <div className="flex justify-between"><dt>Frete</dt><dd>{o.freight_mode === "arrange" ? "A combinar" : money(o.freight_cents)}</dd></div>
@@ -83,6 +85,7 @@ function OrderDetail() {
                     <div className="flex justify-between font-semibold text-primary"><dt>Receber na entrega/retirada</dt><dd>{money(o.balance_cents)}</dd></div>
                   </>}
                 </dl>
+                {o.asaas_payment_id && <p className="mt-2 break-all text-xs text-muted-foreground">Asaas: {o.asaas_payment_id}{o.asaas_invoice_url ? <> · <a href={o.asaas_invoice_url} target="_blank" rel="noreferrer" className="text-link">ver cobrança</a></> : null}</p>}
                 {o.vega_transaction_token && <p className="mt-2 break-all text-xs text-muted-foreground">Vega: {o.vega_transaction_token} ({o.vega_status ?? "—"})</p>}
                 {(o.utm_source || o.src) && <p className="mt-1 text-xs text-muted-foreground">Origem: {[o.utm_source, o.utm_medium, o.utm_campaign, o.utm_content, o.utm_term, o.src].filter(Boolean).join(" / ")}</p>}
               </Card>

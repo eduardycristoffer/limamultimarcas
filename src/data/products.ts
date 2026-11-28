@@ -20,9 +20,15 @@ export type Product = {
   badge: string;
   images: { white: string; studio: string; street: string };
   video?: { src: string; poster: string };
+  /** Cores à venda. A primeira é a padrão. `photos` ausente = usa as fotos padrão do produto (images + vídeo). */
+  colors?: ProductColor[];
   /** Opiniões do MESMO modelo no Mercado Livre (página de catálogo, compradores de várias lojas). */
   reviews?: MarketplaceReviews;
 };
+
+export type ProductColor = { name: string; hex: string; photos?: string[] };
+
+const photos = (slug: string, color: string, n: number) => Array.from({ length: n }, (_, i) => `/img/cores/${slug}/${color}/${String(i + 1).padStart(2, "0")}.jpg`);
 
 export type MarketplaceReviews = {
   source: "Mercado Livre";
@@ -66,7 +72,7 @@ export const products: Product[] = [
   {
     slug: "cappuccino",
     name: "Cappuccino",
-    title: "Scooter Elétrica Cappuccino Retrô Verde-menta Até 70 km com Baú",
+    title: "Scooter Elétrica Cappuccino Retrô Até 70 km com Baú",
     category: "Scooters elétricas",
     price: 799000,
     color: "Verde-menta",
@@ -83,6 +89,11 @@ export const products: Product[] = [
     badge: "Oferta de inauguração",
     images: img("cappuccino"),
     video: vid("cappuccino"),
+    colors: [
+      { name: "Verde-menta", hex: "#a9dcc6" },
+      { name: "Vermelha", hex: "#d8232a", photos: photos("cappuccino", "vermelha", 8) },
+      { name: "Rosa", hex: "#f3b6c4", photos: photos("cappuccino", "rosa", 8) },
+    ],
   },
   {
     slug: "foston-gt6x",
@@ -108,10 +119,10 @@ export const products: Product[] = [
     // Ficha técnica do anúncio da própria loja no Mercado Livre (MLB5592991609).
     slug: "foston-x15-max",
     name: "Foston X15 Max",
-    title: "Scooter Elétrica Foston X15 Max 1000W 32 km/h Até 50 km Cinza",
+    title: "Scooter Elétrica Foston X15 Max 1000W 32 km/h Até 50 km",
     category: "Scooters elétricas",
     price: 618999,
-    color: "Cinza",
+    color: "Branca",
     condition: "Novo",
     highlights: ["Motor de 1.000 W", "Até 50 km de autonomia", "Velocidade máxima de 32 km/h", "Bateria de lítio 48 V 12 Ah, carrega em 4 horas"],
     badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 50 km" }, { icon: "disc", label: "Freio a disco" }, { icon: "leaf", label: "Zero gasolina" }],
@@ -131,7 +142,12 @@ export const products: Product[] = [
     ],
     stock: 3,
     badge: "Oferta de inauguração",
-    images: img("foston-x15-max"),
+    images: { ...img("foston-x15-max"), white: "/img/cores/foston-x15-max/branca/01.jpg" },
+    colors: [
+      { name: "Branca", hex: "#f4f4f4", photos: photos("foston-x15-max", "branca", 8) },
+      { name: "Preta", hex: "#1c1c1e", photos: photos("foston-x15-max", "preta", 7) },
+      { name: "Cinza", hex: "#8b8e93", photos: photos("foston-x15-max", "cinza", 5) },
+    ],
     reviews: {
       source: "Mercado Livre",
       url: "https://www.mercadolivre.com.br/moto-eletrica-foston-x15-max-32km-h-preto/p/MLB76780703",

@@ -8,7 +8,7 @@ import { AdminShell, adminInput } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { adminGetSettings, adminSaveSettings, adminWebhookEvents, getMetaStatus, getVegaStatus, saveMetaToken, saveVegaCredentials } from "@/lib/admin.functions";
+import { adminGetSettings, adminSaveSettings, adminWebhookEvents, getAsaasStatus, getMetaStatus, saveAsaasCredentials, saveMetaToken, testAsaasConnection } from "@/lib/admin.functions";
 import { DEFAULT_RATES, installmentPlan, sanitizeRates } from "@/lib/order-rules";
 import { money } from "@/lib/format";
 
@@ -23,15 +23,15 @@ function SettingsPage() {
   return (
     <AdminShell title="Configurações">
       {q.isPending ? <div className="h-40 animate-pulse rounded-lg bg-card" /> : q.isError ? <p className="text-destructive">Não foi possível carregar.</p> : (
-        <Tabs defaultValue="vega">
+        <Tabs defaultValue="asaas">
           <TabsList className="mb-4 flex h-auto w-full flex-wrap justify-start gap-1">
-            <TabsTrigger value="vega" className="h-11 flex-1">Vega Checkout</TabsTrigger>
+            <TabsTrigger value="asaas" className="h-11 flex-1">Asaas</TabsTrigger>
             <TabsTrigger value="pag" className="h-11 flex-1">Pagamentos</TabsTrigger>
             <TabsTrigger value="parc" className="h-11 flex-1">Sinal e parcelas</TabsTrigger>
             <TabsTrigger value="frete" className="h-11 flex-1">Frete e loja</TabsTrigger>
             <TabsTrigger value="meta" className="h-11 flex-1">Meta</TabsTrigger>
           </TabsList>
-          <TabsContent value="vega"><VegaTab siteUrl={q.data.site_url} /></TabsContent>
+          <TabsContent value="asaas"><AsaasTab siteUrl={q.data.site_url} /></TabsContent>
           <TabsContent value="pag"><PaymentsTab s={q.data} /></TabsContent>
           <TabsContent value="parc"><InstallmentsTab s={q.data} /></TabsContent>
           <TabsContent value="frete"><ShippingTab s={q.data} /></TabsContent>
@@ -51,7 +51,7 @@ const F = ({ id, label, hint, children }: { id: string; label: string; hint?: st
 function useSaveSettings() {
   const save = useServerFn(adminSaveSettings);
   const qc = useQueryClient();
-  return async (data: Partial<Omit<S, "id" | "updated_at" | "vega_base_url" | "vega_domain">>) => {
+  return async (data: Partial<Omit<S, "id" | "updated_at" | "vega_base_url" | "vega_domain" | "asaas_env">>) => {
     try {
       const r = await save({ data: data as never });
       if (r.ok) { toast.success("Configurações salvas."); qc.invalidateQueries({ queryKey: ["admin"] }); qc.invalidateQueries({ queryKey: ["settings"] }); }
@@ -60,75 +60,92 @@ function useSaveSettings() {
   };
 }
 
-function VegaTab({ siteUrl: initialSite }: { siteUrl: string }) {
-  const status = useServerFn(getVegaStatus); const saveCreds = useServerFn(saveVegaCredentials); const events = useServerFn(adminWebhookEvents);
+const RESULT_LABEL: Record<string, string> = {
+  aplicado: "Aplicado", ignorado: "Ignorado", sem_correspondencia: "Sem correspondência", outra_cobranca: "Cobrança antiga (pedido trocou a forma de pagamento)", valor_divergente: "Valor menor que o pedido",
+};
+
+function AsaasTab({ siteUrl: initialSite }: { siteUrl: string }) {
+  const status = useServerFn(getAsaasStatus); const saveCreds = useServerFn(saveAsaasCredentials); const events = useServerFn(adminWebhookEvents); const test = useServerFn(testAsaasConnection);
   const qc = useQueryClient(); const saveSettings = useSaveSettings();
-  const v = useQuery({ queryKey: ["admin", "vega"], queryFn: () => status() });
+  const v = useQuery({ queryKey: ["admin", "asaas"], queryFn: () => status() });
   const ev = useQuery({ queryKey: ["admin", "webhook-events"], queryFn: () => events() });
-  const [base, setBase] = useState<string | null>(null);
-  const [domain, setDomain] = useState<string | null>(null);
+  const [env, setEnv] = useState<"sandbox" | "production" | null>(null);
   const [key, setKey] = useState("");
   const [replacing, setReplacing] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [site, setSite] = useState(initialSite);
   if (v.isPending) return <div className="h-40 animate-pulse rounded-lg bg-card" />;
   if (v.isError) return <p className="text-destructive">Não foi possível carregar.</p>;
   const d = v.data;
-  const connected = d.hasKey && !!d.baseUrl && !!d.domain && !!d.siteUrl;
+  const connected = d.hasKey && !!d.siteUrl;
+  const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Copiado!"));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const r = await saveCreds({ data: { baseUrl: (base ?? d.baseUrl).trim(), domain: (domain ?? d.domain).trim(), ...(key.trim() ? { apiKey: key.trim() } : {}) } });
-      if (r.ok) { toast.success("Dados da Vega salvos."); setKey(""); setReplacing(false); qc.invalidateQueries({ queryKey: ["admin"] }); qc.invalidateQueries({ queryKey: ["settings"] }); } else toast.error("Erro ao salvar.");
-    } catch { toast.error("Confira: endereço com https:// e domínio sem https://."); }
+      const r = await saveCreds({ data: { env: env ?? d.env, ...(key.trim() ? { apiKey: key.trim() } : {}) } });
+      if (r.ok) { toast.success("Dados do Asaas salvos."); setKey(""); setReplacing(false); qc.invalidateQueries({ queryKey: ["admin"] }); qc.invalidateQueries({ queryKey: ["settings"] }); } else toast.error("Erro ao salvar.");
+    } catch { toast.error("Confira a chave da API (ela começa com $aact_)."); }
+  }
+  async function runTest() {
+    setTesting(true);
+    try { const r = await test(); if (r.ok) toast.success("Conexão com o Asaas funcionando."); else toast.error(r.error); }
+    catch { toast.error("Não foi possível testar agora."); } finally { setTesting(false); }
   }
 
   return (
     <>
-      {!d.siteUrl && <div className="mb-4 flex gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-sm text-accent-foreground"><AlertTriangle className="h-5 w-5 shrink-0" /><p><strong>Defina o endereço público do site depois de publicar.</strong> Sem ele, a Vega não consegue avisar os pagamentos e o Pix fica desligado.</p></div>}
+      {!d.siteUrl && <div className="mb-4 flex gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-sm text-accent-foreground"><AlertTriangle className="h-5 w-5 shrink-0" /><p><strong>Defina o endereço público do site.</strong> Sem ele, o Pix e o cartão ficam desligados (o Asaas precisa dele para devolver o cliente ao site).</p></div>}
       <Box title="Endereço público do site">
         <div className="flex flex-col gap-2 sm:flex-row">
           <label htmlFor="site" className="sr-only">Endereço do site</label>
-          <input id="site" type="url" placeholder="https://seusite.com.br" value={site} onChange={(e) => setSite(e.target.value)} className={adminInput} />
+          <input id="site" type="url" placeholder="https://l1mamultimarcas.com.br" value={site} onChange={(e) => setSite(e.target.value)} className={adminInput} />
           <Button variant="ink" className="h-11" onClick={async () => { await saveSettings({ site_url: site.trim() }); v.refetch(); }}>Salvar</Button>
         </div>
       </Box>
-      <Box title="Vega Checkout">
-        <p className="mb-3">{connected ? <span className="inline-flex items-center gap-1 rounded-full bg-success px-3 py-1 text-sm font-semibold text-success-foreground"><CheckCircle2 className="h-4 w-4" />Conectado</span>
+      <Box title="Asaas">
+        <p className="mb-3">{connected ? <span className="inline-flex items-center gap-1 rounded-full bg-success px-3 py-1 text-sm font-semibold text-success-foreground"><CheckCircle2 className="h-4 w-4" />Conectado ({d.env === "sandbox" ? "testes" : "produção"})</span>
           : <span className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground"><AlertTriangle className="h-4 w-4" />Faltam dados</span>}</p>
         <form onSubmit={submit} className="space-y-3">
-          <F id="vb" label="Endereço do checkout (seu subdomínio)" hint="Ex.: https://checkout.seudominio.com.br"><input id="vb" type="url" value={base ?? d.baseUrl} onChange={(e) => setBase(e.target.value)} className={adminInput} /></F>
-          <F id="vd" label="Domínio aprovado (x-domain)" hint="Só o domínio, sem https://"><input id="vd" value={domain ?? d.domain} onChange={(e) => setDomain(e.target.value)} className={adminInput} /></F>
-          <F id="vk" label="API Key">
+          <F id="aenv" label="Ambiente" hint="Use Testes (sandbox) para experimentar sem dinheiro de verdade. A chave de um ambiente não funciona no outro.">
+            <select id="aenv" value={env ?? d.env} onChange={(e) => setEnv(e.target.value as "sandbox" | "production")} className={adminInput}>
+              <option value="production">Produção (vendas de verdade)</option>
+              <option value="sandbox">Testes (sandbox)</option>
+            </select>
+          </F>
+          <F id="akey" label="Chave da API" hint="No Asaas: Integrações → Chave de API. Ela fica guardada no servidor e não aparece de novo.">
             {d.hasKey && !replacing ? (
               <div className="flex items-center gap-2"><span className="flex h-11 flex-1 items-center rounded-md border border-input bg-muted px-3 font-mono">•••• {d.last4}</span><Button type="button" variant="outline" className="h-11" onClick={() => setReplacing(true)}>Substituir</Button></div>
-            ) : <input id="vk" type="password" autoComplete="off" placeholder="Cole o token gerado na Vega" value={key} onChange={(e) => setKey(e.target.value)} className={adminInput} />}
+            ) : <input id="akey" type="password" autoComplete="off" placeholder="$aact_..." value={key} onChange={(e) => setKey(e.target.value)} className={adminInput} />}
           </F>
-          <Button type="submit" variant="buy" className="h-11">Salvar dados da Vega</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="buy" className="h-11">Salvar dados do Asaas</Button>
+            <Button type="button" variant="outline" className="h-11" onClick={runTest} disabled={testing || !d.hasKey}>{testing ? "Testando..." : "Testar conexão"}</Button>
+          </div>
         </form>
       </Box>
-      <Box title="URL do webhook">
+      <Box title="Webhook (avisos de pagamento)">
         {d.webhookUrl ? (
-          <div className="flex gap-2"><input readOnly value={d.webhookUrl} aria-label="URL do webhook" className={`${adminInput} font-mono text-xs`} />
-            <Button type="button" variant="outline" className="h-11" onClick={() => navigator.clipboard.writeText(d.webhookUrl).then(() => toast.success("Copiado!"))}><Copy />Copiar</Button></div>
+          <div className="space-y-3">
+            <F id="wurl" label="URL do webhook"><div className="flex gap-2"><input id="wurl" readOnly value={d.webhookUrl} className={`${adminInput} font-mono text-xs`} /><Button type="button" variant="outline" className="h-11" onClick={() => copy(d.webhookUrl)}><Copy />Copiar</Button></div></F>
+            <F id="wtok" label="Token de autenticação" hint="Não compartilhe: é a senha que prova que o aviso veio do Asaas."><div className="flex gap-2"><input id="wtok" readOnly value={d.webhookToken} className={`${adminInput} font-mono text-xs`} /><Button type="button" variant="outline" className="h-11" onClick={() => copy(d.webhookToken)}><Copy />Copiar</Button></div></F>
+          </div>
         ) : <p className="text-sm text-muted-foreground">Aparece aqui depois que você salvar o endereço público do site.</p>}
-        <p className="mt-2 text-xs text-muted-foreground">Não compartilhe esta URL: ela contém um código secreto.</p>
       </Box>
       <Box title="Passo a passo">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
-          <li>No painel da Vega: Desenvolvedores → API → criar token.</li>
-          <li>Aprove o seu domínio (subdomínio do checkout) na Vega.</li>
-          <li>Cole aqui o endereço do checkout, o domínio aprovado e a API Key.</li>
-          <li>Copie a URL do webhook acima e cole na configuração de Webhooks da Vega.</li>
-          <li>Na aba Produtos, cole o link de checkout de cada moto para liberar o cartão.</li>
+          <li>No Asaas: Integrações → Chave de API → gerar chave. Cole aqui e escolha o ambiente.</li>
+          <li>Toque em <strong>Testar conexão</strong>.</li>
+          <li>No Asaas: Integrações → Webhooks → novo webhook. Cole a URL e o token acima, versão da API v3, e marque os eventos de <strong>Cobranças</strong> (PAYMENT_*).</li>
+          <li>Na aba <strong>Sinal e parcelas</strong>, confira a tabela de acréscimo do cartão: é ela que define o valor cobrado no Asaas.</li>
         </ol>
       </Box>
-      <Box title="Últimos avisos recebidos da Vega">
+      <Box title="Últimos avisos recebidos">
         {ev.isPending ? <div className="h-16 animate-pulse rounded bg-muted" /> : !ev.data?.length ? <p className="text-sm text-muted-foreground">Nenhum aviso recebido ainda.</p> : (
           <ul className="divide-y divide-border text-sm">{ev.data.map((e) => (
-            <li key={e.id} className="py-2"><span className={e.result === "sem_correspondencia" ? "font-semibold text-primary" : "font-semibold"}>{e.result === "sem_correspondencia" ? "Sem correspondência" : e.result === "aplicado" ? "Aplicado" : "Ignorado"}</span>
+            <li key={e.id} className="py-2"><span className={e.result === "sem_correspondencia" || e.result === "valor_divergente" ? "font-semibold text-primary" : "font-semibold"}>{RESULT_LABEL[e.result ?? ""] ?? e.result}</span>
               {" · "}{new Date(e.created_at).toLocaleString("pt-BR")}{e.order_number && ` · ${e.order_number}`}
-              {e.result === "sem_correspondencia" && <details className="mt-1"><summary className="cursor-pointer text-link">Ver dados</summary><pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-xs">{JSON.stringify(e.payload, null, 2)}</pre></details>}
+              {(e.result === "sem_correspondencia" || e.result === "valor_divergente") && <details className="mt-1"><summary className="cursor-pointer text-link">Ver dados</summary><pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-xs">{JSON.stringify(e.payload, null, 2)}</pre></details>}
             </li>))}</ul>
         )}
       </Box>
@@ -143,8 +160,8 @@ function PaymentsTab({ s }: { s: S }) {
   return (
     <Box title="Formas de pagamento">
       <div className="space-y-4">
-        <Toggle label="Pix" hint="Cobrança criada pela Vega; precisa da Vega conectada." checked={pix} onChange={setPix} />
-        <Toggle label="Cartão de crédito" hint="Pago no checkout da Vega. Só aparece nas motos que têm o link do checkout cadastrado em Produtos." checked={card} onChange={setCard} />
+        <Toggle label="Pix" hint="QR Code gerado pelo Asaas na página do pedido; precisa do Asaas conectado." checked={pix} onChange={setPix} />
+        <Toggle label="Cartão de crédito" hint="O cliente escolhe as parcelas no site e paga na página segura do Asaas; precisa do Asaas conectado." checked={card} onChange={setCard} />
         <Toggle label="Pagar na entrega / na loja" hint="Fica só no nosso sistema. Na entrega, vale até o limite de km da aba Frete." checked={cod} onChange={setCod} />
         <F id="cm" label="Formas aceitas na entrega" hint="Separe por vírgula."><input id="cm" value={methods} onChange={(e) => setMethods(e.target.value)} className={adminInput} /></F>
         <Button variant="buy" className="h-11" onClick={() => save({ pix_enabled: pix, card_enabled: card, cod_enabled: cod, cod_methods: methods.split(",").map((m) => m.trim()).filter(Boolean) })}>Salvar</Button>
@@ -169,7 +186,7 @@ function InstallmentsTab({ s }: { s: S }) {
   return (
     <>
       <Box title="Sinal do pague na entrega">
-        <F id="dep" label="Valor do sinal (R$)" hint="Cobrado no Pix pela Vega para reservar a moto. O restante é pago na entrega ou na retirada. 0 = sem sinal.">
+        <F id="dep" label="Valor do sinal (R$)" hint="Cobrado no Pix pelo Asaas para reservar a moto. O restante é pago na entrega ou na retirada. 0 = sem sinal (o cliente não paga nada antes).">
           <input id="dep" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} className={adminInput} />
         </F>
         <Button variant="buy" className="mt-3 h-11" onClick={() => {
@@ -178,7 +195,7 @@ function InstallmentsTab({ s }: { s: S }) {
         }}>Salvar sinal</Button>
       </Box>
       <Box title="Parcelamento no cartão">
-        <p className="mb-3 text-sm text-muted-foreground">Acréscimo total sobre o preço à vista, por número de parcelas. Precisa ser igual ao configurado no checkout da Vega: o site só mostra, quem cobra é a Vega.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Acréscimo total sobre o preço à vista, por número de parcelas. O site calcula o total com esta tabela e cobra esse valor no Asaas.</p>
         <div className="mb-3 grid gap-3 sm:grid-cols-2">
           <F id="mx" label="Máximo de parcelas"><select id="mx" value={max} onChange={(e) => setMax(Number(e.target.value))} className={adminInput}>{Array.from({ length: 24 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}x</option>)}</select></F>
           <F id="pv" label="Prévia com o preço"><select id="pv" value={preview} onChange={(e) => setPreview(Number(e.target.value))} className={adminInput}>{[399000, 799000, 999000].map((c) => <option key={c} value={c}>{money(c)}</option>)}</select></F>

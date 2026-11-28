@@ -1,10 +1,17 @@
 import { onlyDigits } from "./format";
 import { freightFor, type FreightMode, type ShippingSettings } from "./order-rules";
+import { mainStore, stores, type GroupStore } from "@/config/store";
 
 export type CepAddress = { cep: string; street: string; district: string; city: string; uf: string };
-export type ShippingQuote = { address: CepAddress; distanceKm: number | null; mode: FreightMode; freightCents: number | null; withinPayOnDelivery: boolean };
+export type Coords = { lat: number; lon: number };
+/** `storeSlug`: loja do grupo mais próxima (base do frete e da retirada). `coords`: do CEP, para ordenar as lojas na tela. */
+export type ShippingQuote = {
+  address: CepAddress; distanceKm: number | null; mode: FreightMode; freightCents: number | null; withinPayOnDelivery: boolean;
+  storeSlug: string; coords: Coords | null;
+};
 
-export const ORIGIN = { lat: -16.7282, lon: -43.8578 };
+/** Loja principal, usada quando não há coordenadas. */
+export const ORIGIN = { lat: mainStore.lat, lon: mainStore.lon };
 
 export function haversineKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const R = 6371, rad = (x: number) => (x * Math.PI) / 180;
@@ -27,6 +34,38 @@ export async function lookupCep(cep: string, f: typeof fetch = fetch): Promise<C
 
 const UF: Record<string, string> = { AC:"Acre",AL:"Alagoas",AP:"Amapá",AM:"Amazonas",BA:"Bahia",CE:"Ceará",DF:"Distrito Federal",ES:"Espírito Santo",GO:"Goiás",MA:"Maranhão",MT:"Mato Grosso",MS:"Mato Grosso do Sul",MG:"Minas Gerais",PA:"Pará",PB:"Paraíba",PR:"Paraná",PE:"Pernambuco",PI:"Piauí",RJ:"Rio de Janeiro",RN:"Rio Grande do Norte",RS:"Rio Grande do Sul",RO:"Rondônia",RR:"Roraima",SC:"Santa Catarina",SP:"São Paulo",SE:"Sergipe",TO:"Tocantins" };
 
+const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const UF_BY_NAME: Record<string, string> = Object.fromEntries(Object.entries(UF).map(([k, v]) => [norm(v), k]));
+
+export type IpPlace = { city: string; uf: string; lat: number; lon: number };
+/** Lê a resposta do GeoJS (get.geojs.io/v1/ip/geo/{ip}.json). Só aceita Brasil com cidade, estado e coordenadas. */
+export function parseGeoJs(raw: unknown): IpPlace | null {
+  const j = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (String(j["country_code"] ?? "").toUpperCase() !== "BR") return null;
+  const city = String(j["city"] ?? "").trim();
+  const uf = UF_BY_NAME[norm(String(j["region"] ?? ""))] ?? "";
+  const lat = Number(j["latitude"]), lon = Number(j["longitude"]);
+  if (!city || !uf || !Number.isFinite(lat) || !Number.isFinite(lon) || (!lat && !lon)) return null;
+  return { city, uf, lat, lon };
+}
+
+/** IPs locais/privados não têm localização. */
+export const isPublicIp = (ip: string) => !!ip && !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc|fd|fe80|unknown)/i.test(ip);
+
+/**
+ * Cidade aproximada pelo IP do visitante, via GeoJS (gratuito, sem chave).
+ * O IP é enviado só para essa consulta e não é gravado.
+ */
+export async function lookupIp(ip: string, f: typeof fetch = fetch): Promise<IpPlace | null> {
+  if (!isPublicIp(ip)) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 2500);
+  try {
+    const r = await f(`https://get.geojs.io/v1/ip/geo/${encodeURIComponent(ip)}.json`, { signal: ctl.signal });
+    return r.ok ? parseGeoJs(await r.json()) : null;
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
 export async function coordsFor(addr: CepAddress, f: typeof fetch = fetch): Promise<{ lat: number; lon: number } | null> {
   try {
     const r = await f(`https://brasilapi.com.br/api/cep/v2/${addr.cep}`);
@@ -45,11 +84,21 @@ export async function coordsFor(addr: CepAddress, f: typeof fetch = fetch): Prom
   } catch { return null; }
 }
 
-/** Cálculo completo (usado no servidor). */
+/** Lojas ordenadas da mais próxima para a mais distante (distância em linha reta, km). */
+export function storesByDistance(from: Coords, list: GroupStore[] = stores): { store: GroupStore; km: number }[] {
+  return list.map((st) => ({ store: st, km: haversineKm(from, { lat: st.lat, lon: st.lon }) })).sort((a, b) => a.km - b.km);
+}
+export const nearestStore = (from: Coords | null) => (from ? storesByDistance(from)[0]!.store : mainStore);
+
+/** Cálculo completo (usado no servidor): o frete parte da loja do grupo mais próxima do CEP. */
 export async function computeQuote(cep: string, s: ShippingSettings, f: typeof fetch = fetch): Promise<ShippingQuote> {
   const address = await lookupCep(cep, f);
   const coords = await coordsFor(address, f);
-  const distanceKm = coords ? Math.round(haversineKm(ORIGIN, coords) * s.road_factor) : null;
+  const near = coords ? storesByDistance(coords)[0]! : null;
+  const distanceKm = near ? Math.round(near.km * s.road_factor) : null;
   const { mode, freightCents } = freightFor(distanceKm, s);
-  return { address, distanceKm, mode, freightCents, withinPayOnDelivery: distanceKm != null && distanceKm <= s.pay_on_delivery_max_km };
+  return {
+    address, distanceKm, mode, freightCents, withinPayOnDelivery: distanceKm != null && distanceKm <= s.pay_on_delivery_max_km,
+    storeSlug: near?.store.slug ?? mainStore.slug, coords,
+  };
 }

@@ -6,7 +6,9 @@ import { BottomNav, Full, HotBadge, SiteFooter } from "@/components/ml/Chrome";
 import { ProductTile } from "@/components/ml/ProductTile";
 import { openLocationSheet } from "@/components/ml/LocationSheet";
 import { moneyCents } from "@/components/ml/Price";
-import { mapsUrl, store } from "@/config/store";
+import { storeAddressLine, storeMapsUrl, stores } from "@/config/store";
+import { useNearestStore } from "@/lib/location";
+import { payMethodsText } from "@/lib/format";
 import { cardPlan, catalogQuery, settingsQuery, useProducts, useSettings, type LiveProduct } from "@/lib/api";
 import { depositFor } from "@/lib/order-rules";
 import { cn } from "@/lib/utils";
@@ -18,9 +20,9 @@ export const Route = createFileRoute("/")({
   notFoundComponent: () => <div className="p-10 text-center">Página não encontrada.</div>,
   head: () => ({
     meta: [
-      { title: "Lima Multimarcas — Scooters elétricas em Montes Claros/MG" },
-      { name: "description", content: "Scooter 500 W, Cappuccino, Foston GT6X e Foston X15 Max. Frete grátis até 100 km de Montes Claros." },
-      { property: "og:title", content: "Lima Multimarcas — Scooters elétricas em Montes Claros" },
+      { title: "Lima Multimarcas — Scooters elétricas em MG, GO e BA" },
+      { name: "description", content: "Scooters elétricas com pague na entrega e retirada em lojas de MG, GO e BA. Frete grátis até 100 km da loja mais perto." },
+      { property: "og:title", content: "Lima Multimarcas — Scooters elétricas com pague na entrega" },
       { property: "og:description", content: "Frete grátis até 100 km e pague na entrega. Oferta de inauguração." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -47,6 +49,8 @@ function Home() {
       <Shortcuts products={products} />
 
       <main className="mx-auto max-w-6xl px-3 md:px-4">
+        <PayOnDeliveryHero products={products} />
+
         <section id="ofertas" className="scroll-mt-20 rounded-md bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,0.12)] md:p-5">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-[18px] font-normal md:text-[22px]">{q ? `Resultados para “${q}”` : "Ofertas de inauguração"}</h2>
@@ -63,11 +67,7 @@ function Home() {
 
         <Benefits />
 
-        <section className="mt-3 flex items-center gap-3 rounded-md bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.12)]">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft"><MapPin className="h-5 w-5 text-primary" /></span>
-          <div className="min-w-0 flex-1"><p className="font-semibold">Visite a loja</p><p className="text-[13px] text-muted-foreground">{store.address} · {store.addressReference}</p></div>
-          <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center text-[14px] text-link">Mapa<ChevronRight className="h-4 w-4" /></a>
-        </section>
+        <NearestStoreCard />
       </main>
       <SiteFooter />
       <BottomNav active="inicio" />
@@ -125,7 +125,7 @@ function Shortcuts({ products }: { products: LiveProduct[] }) {
     { icon: Truck, label: "Frete grátis", sub: `até ${s.free_shipping_radius_km} km`, onClick: openLocationSheet },
     ...(codOn ? [{ icon: HandCoins, label: "Pague na", sub: "entrega", href: "#ofertas" }] : []),
     ...(maxN > 1 ? [{ icon: CreditCard, label: "Cartão", sub: `até ${maxN}x`, href: "#ofertas" }] : s.pix_available ? [{ icon: QrCode, label: "Pix", sub: "na hora", href: "#ofertas" }] : []),
-    { icon: Store, label: "Retire", sub: "na loja", href: mapsUrl, external: true },
+    { icon: Store, label: "Retire", sub: "na loja", href: "#como-comprar" },
   ];
   return (
     <nav aria-label="Atalhos" className="mx-auto max-w-6xl px-3 py-4 md:px-4">
@@ -153,14 +153,12 @@ function Shortcuts({ products }: { products: LiveProduct[] }) {
 
 function HowToBuyHome({ products }: { products: LiveProduct[] }) {
   const s = useSettings();
-  const viaVega = products.some((p) => p.checkoutUrl);
   const codOn = s.cod_enabled && (s.deposit_cents === 0 || s.deposit_available);
+  const hasColors = products.some((p) => (p.colors?.length ?? 0) > 1);
   const steps = [
-    { t: "Escolha sua moto", d: "Veja fotos, ficha técnica e o preço à vista de cada modelo." },
-    viaVega
-      ? { t: "Pague no Pix ou no cartão", d: `Toque em Comprar agora e conclua no checkout seguro da Vega.${codOn ? " Se preferir, pague na entrega." : ""}` }
-      : { t: "Escolha como pagar", d: codOn ? "Pague na entrega ou combine com a loja." : "Combine o pagamento com a loja." },
-    { t: "Receba ou retire", d: `Frete grátis até ${s.free_shipping_radius_km} km de Montes Claros, ou retire grátis na loja.` },
+    { t: "Escolha sua moto", d: hasColors ? "Veja fotos, ficha técnica, as cores e o preço à vista." : "Veja fotos, ficha técnica e o preço à vista." },
+    { t: codOn ? "Pague como preferir" : "Escolha como pagar", d: codOn ? "Pix, cartão em até " + s.installments_max + "x ou na entrega, quando a moto chegar." : "Pix ou cartão, no ambiente seguro do Asaas." },
+    { t: "Receba ou retire", d: `Frete grátis até ${s.free_shipping_radius_km} km da loja mais perto, ou retire grátis em uma das ${stores.length} lojas.` },
   ];
   return (
     <section id="como-comprar" className="mt-3 scroll-mt-20 rounded-md bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.12)] md:p-5">
@@ -177,6 +175,44 @@ function HowToBuyHome({ products }: { products: LiveProduct[] }) {
   );
 }
 
+/** Faixa grande do "pague na entrega", logo no começo da página. */
+function PayOnDeliveryHero({ products }: { products: LiveProduct[] }) {
+  const s = useSettings();
+  const deposit = s.deposit_cents;
+  const codOn = s.cod_enabled && (deposit === 0 || s.deposit_available);
+  if (!codOn || products.length === 0) return null;
+  return (
+    <section className="mb-3 overflow-hidden rounded-md border-2 border-primary bg-primary-soft p-4 md:flex md:items-center md:gap-6 md:p-6">
+      <span className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary md:flex"><HandCoins className="h-8 w-8 text-primary-foreground" aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 text-[22px] font-black uppercase italic leading-none text-primary md:text-[30px]"><HandCoins className="h-7 w-7 md:hidden" aria-hidden />Pague na entrega</p>
+        <p className="mt-2 text-[15px] leading-snug md:text-[17px]">
+          {deposit > 0
+            ? <>Reserve sua moto com só <strong>{moneyCents(deposit)} no Pix</strong> e pague o resto quando ela chegar, em {payMethodsText(s.cod_methods)}.</>
+            : <>Você só paga quando a moto chegar, em {payMethodsText(s.cod_methods)}.</>}
+        </p>
+        <p className="mt-1 text-[13px] text-muted-foreground">Para entregas até {s.pay_on_delivery_max_km} km de uma das nossas lojas. Retirando na loja, vale do mesmo jeito.</p>
+      </div>
+      <a href="#ofertas" className="mt-3 flex h-12 shrink-0 items-center justify-center rounded-md bg-primary px-6 text-[16px] font-semibold text-primary-foreground hover:bg-primary-hover md:mt-0">Escolher minha moto</a>
+    </section>
+  );
+}
+
+function NearestStoreCard() {
+  const near = useNearestStore();
+  return (
+    <section className="mt-3 flex items-center gap-3 rounded-md bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.12)]">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft"><MapPin className="h-5 w-5 text-primary" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">Loja mais perto: {near.name}</p>
+        <p className="text-[13px] text-muted-foreground">{storeAddressLine(near)}{near.reference ? ` · ${near.reference}` : ""}</p>
+        <p className="text-[12px] text-muted-foreground">{stores.length} lojas em MG, GO e BA</p>
+      </div>
+      <a href={storeMapsUrl(near)} target="_blank" rel="noreferrer" className="flex items-center text-[14px] text-link">Mapa<ChevronRight className="h-4 w-4" /></a>
+    </section>
+  );
+}
+
 function Benefits() {
   const s = useSettings();
   const deposit = s.deposit_cents;
@@ -185,9 +221,9 @@ function Benefits() {
     <section className="mt-3 rounded-md bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.12)] md:p-5">
       <h2 className="mb-3 text-[18px] font-normal">Por que comprar na Lima</h2>
       <ul className="grid gap-4 sm:grid-cols-3">
-        <li className="flex gap-3"><Truck className="h-6 w-6 shrink-0 text-success-strong" /><span className="text-[14px]"><strong className="font-semibold">Frete grátis</strong> até {s.free_shipping_radius_km} km de Montes Claros <Full className="ml-1" /></span></li>
+        <li className="flex gap-3"><Truck className="h-6 w-6 shrink-0 text-success-strong" /><span className="text-[14px]"><strong className="font-semibold">Frete grátis</strong> até {s.free_shipping_radius_km} km da loja mais perto <Full className="ml-1" /></span></li>
         {codOn && <li className="flex gap-3"><HandCoins className="h-6 w-6 shrink-0 text-primary" /><span className="text-[14px]"><strong className="font-semibold">Pague na entrega</strong>{deposit > 0 ? ` com sinal de ${moneyCents(deposit)} no Pix` : ""}</span></li>}
-        <li className="flex gap-3"><Store className="h-6 w-6 shrink-0 text-primary" /><span className="text-[14px]"><strong className="font-semibold">Loja física</strong> em Montes Claros: veja a moto antes de comprar</span></li>
+        <li className="flex gap-3"><Store className="h-6 w-6 shrink-0 text-primary" /><span className="text-[14px]"><strong className="font-semibold">{stores.length} lojas físicas</strong> em MG, GO e BA: veja a moto antes de comprar</span></li>
       </ul>
     </section>
   );

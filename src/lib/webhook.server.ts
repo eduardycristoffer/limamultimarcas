@@ -1,35 +1,44 @@
-import { mapVegaStatus, parseVegaWebhook, timingSafeEqualStr } from "./order-rules";
+import { mapAsaasEvent, parseAsaasWebhook, timingSafeEqualStr } from "./order-rules";
+import { chargeCents } from "./asaas.server";
 import type { OrderRow } from "./store.server";
 
 type Deps = typeof import("./store.server");
 
-/** Processa um webhook da Vega. Retorna o resultado gravado. `deps` injetável para testes. */
-export async function handleVegaWebhook(secretParam: string | null, payload: unknown, deps: Deps): Promise<{ status: number; result: string }> {
-  const secret = await deps.getSecret("vega_webhook_secret");
-  if (!secret || !secretParam || !timingSafeEqualStr(secretParam, secret)) return { status: 401, result: "unauthorized" };
-  const info = parseVegaWebhook(payload);
-  const target = mapVegaStatus(info.status);
+/**
+ * Processa um webhook do Asaas. `token` é o cabeçalho `asaas-access-token`.
+ * Sempre responde 200 quando autenticado (o Asaas pausa a fila depois de 15 falhas seguidas).
+ * `deps` injetável para testes.
+ */
+export async function handleAsaasWebhook(token: string | null, payload: unknown, deps: Deps): Promise<{ status: number; result: string }> {
+  const secret = await deps.getSecret("asaas_webhook_token");
+  if (!secret || !token || !timingSafeEqualStr(token, secret)) return { status: 401, result: "unauthorized" };
+  const info = parseAsaasWebhook(payload);
+  const target = mapAsaasEvent(info.event);
   let result = "ignorado";
   let order: OrderRow | null = null;
 
-  if (info.token) {
-    const { data } = await deps.db.from("orders").select("*").eq("vega_transaction_token", info.token).maybeSingle();
+  if (info.paymentId) {
+    const { data } = await deps.db.from("orders").select("*").eq("asaas_payment_id", info.paymentId).maybeSingle();
     order = data;
   }
-  if (order && info.externalCode && info.externalCode !== order.order_number) order = null;
+  // A referência externa é o número do pedido: tem que bater com a cobrança encontrada.
+  if (order && info.externalReference && info.externalReference !== order.order_number) order = null;
 
-  if (!order && target === "pago" && /credit|card|cartao/i.test(info.method ?? "") && info.email && info.totalCents != null) {
-    const since = new Date(Date.now() - 7 * 86400_000).toISOString();
-    const { data: cands } = await deps.db.from("orders").select("*").eq("payment_method", "cartao_vega").eq("status", "aguardando_pagamento")
-      .eq("customer_email", info.email).eq("total_cents", info.totalCents).gte("created_at", since);
-    if (cands && cands.length === 1) order = cands[0]!;
+  if (!order) {
+    // Cobrança antiga de um pedido que trocou de forma de pagamento: não é erro.
+    result = info.externalReference ? "outra_cobranca" : "sem_correspondencia";
+    if (info.externalReference) {
+      const { data } = await deps.db.from("orders").select("order_number").eq("order_number", info.externalReference).maybeSingle();
+      if (!data) result = "sem_correspondencia";
+    }
+  } else if (target) {
+    // Pagamento a menor não confirma o pedido.
+    if (target === "pago" && info.valueCents != null && info.valueCents < chargeCents(order)) result = "valor_divergente";
+    else {
+      const r = await deps.applyStatus(order, target);
+      result = r.applied ? "aplicado" : "ignorado";
+    }
   }
-
-  if (!order) result = "sem_correspondencia";
-  else if (target) {
-    const r = await deps.applyStatus(order, target, { vega_status: String(info.status ?? ""), ...(info.token && !order.vega_transaction_token ? { vega_transaction_token: info.token } : {}) });
-    result = r.applied ? "aplicado" : "ignorado";
-  }
-  await deps.db.from("webhook_events").insert({ source: "vega", payload: (payload ?? {}) as never, result, order_number: order?.order_number ?? null });
+  await deps.db.from("webhook_events").insert({ source: "asaas", payload: (payload ?? {}) as never, result, order_number: order?.order_number ?? info.externalReference });
   return { status: 200, result };
 }

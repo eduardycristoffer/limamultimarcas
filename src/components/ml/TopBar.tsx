@@ -4,9 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import logo from "@/assets/logo-lima.png.asset.json";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
-import { mapsUrl } from "@/config/store";
-import { useSettings, waLink } from "@/lib/api";
-import { placeLabel, useDeliveryLocation } from "@/lib/location";
+import { storeMapsUrl } from "@/config/store";
+import { placeLabel, useDeliveryLocation, useNearestStore, useWhatsAppLink } from "@/lib/location";
 import { openLocationSheet } from "./LocationSheet";
 
 const iconBtn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary-foreground hover:bg-white/10";
@@ -18,8 +17,7 @@ const WORDMARK = "/brand/lima-logo-branca.png";
  * `home`: logo + busca. `page`: voltar + ícones (busca, WhatsApp, compartilhar).
  */
 export function TopBar({ variant = "home", initialQuery = "", shareTitle }: { variant?: "home" | "page"; initialQuery?: string; shareTitle?: string }) {
-  const s = useSettings();
-  const wa = waLink(s.whatsapp_number, "Olá, Lima! Vim pelo site.");
+  const wa = useWhatsAppLink("Olá, Lima! Vim pelo site.");
   const router = useRouter();
   const navigate = useNavigate();
   const [q, setQ] = useState(initialQuery);
@@ -81,8 +79,8 @@ export function TopBar({ variant = "home", initialQuery = "", shareTitle }: { va
  */
 export function LocationBar() {
   const loc = useDeliveryLocation();
-  const s = useSettings();
-  const wa = waLink(s.whatsapp_number, "Olá, Lima! Vim pelo site.");
+  const near = useNearestStore();
+  const wa = useWhatsAppLink("Olá, Lima! Vim pelo site.");
   const link = "whitespace-nowrap opacity-90 hover:opacity-100 hover:underline";
   return (
     <div className="bg-primary text-[13px] text-primary-foreground md:bg-[oklch(0.52_0.21_28.11)]">
@@ -95,7 +93,7 @@ export function LocationBar() {
         <nav aria-label="Atalhos da loja" className="ml-auto hidden items-center gap-5 md:flex">
           <Link to="/" hash="ofertas" className={link}>Motos elétricas</Link>
           <Link to="/" hash="como-comprar" className={link}>Como comprar</Link>
-          <a href={mapsUrl} target="_blank" rel="noreferrer" className={link}>Loja física</a>
+          <a href={storeMapsUrl(near)} target="_blank" rel="noreferrer" className={link}>Loja: {near.name}</a>
           {wa && <a href={wa} target="_blank" rel="noreferrer" className={link}>Atendimento</a>}
         </nav>
       </div>

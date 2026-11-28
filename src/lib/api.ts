@@ -4,7 +4,7 @@ import { products as staticProducts, type Product } from "@/data/products";
 import { paymentConfig, shippingConfig, store } from "@/config/store";
 import {
   createOrder as createOrderFn, getCatalog, getOrderPublic as getOrderPublicFn, getPublicSettings, getVisitorLocation as getVisitorLocationFn,
-  quoteShipping as quoteShippingFn,
+  quoteShipping as quoteShippingFn, switchToPayOnDelivery as switchToPayOnDeliveryFn,
   type CatalogItem, type CreateOrderInput, type PublicSettings,
 } from "./store.functions";
 import { DEFAULT_RATES, installmentPlan, type Installment } from "./order-rules";
@@ -24,29 +24,21 @@ export const defaultSettings: PublicSettings = {
   installments_max: paymentConfig.installmentsMax, installment_rates: DEFAULT_RATES, meta_pixel_id: "", site_url: "",
 };
 
-/** `checkoutUrl`: checkout da Vega da moto (Pix e cartão). Sem link, a compra segue pelo checkout do site. */
-export type LiveProduct = Product & { cardAvailable: boolean; checkoutUrl: string | null };
-/** Une o conteúdo estático (fotos, textos) ao que o banco diz (preço, estoque, ativo, link Vega). Inativos somem. */
+export type LiveProduct = Product;
+/** Une o conteúdo estático (fotos, textos) ao que o banco diz (preço, estoque, ativo). Inativos somem. */
 export function mergeCatalog(items: CatalogItem[]): LiveProduct[] {
   return staticProducts.flatMap((p) => {
     const db = items.find((i) => i.slug === p.slug);
-    return db ? [{ ...p, price: db.price_cents, stock: db.stock, cardAvailable: db.card_available, checkoutUrl: db.checkout_url ?? null }] : [];
+    return db ? [{ ...p, price: db.price_cents, stock: db.stock }] : [];
   });
-}
-
-/** Link do checkout da Vega com as UTMs da visita (para a Vega e o painel saberem de onde veio a venda). */
-export function vegaCheckoutHref(url: string, tracking: Record<string, string>): string {
-  const u = new URL(url);
-  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "src"]) if (tracking[k]) u.searchParams.set(k, tracking[k]!);
-  return u.toString();
 }
 
 export function useProducts() { return mergeCatalog(useSuspenseQuery(catalogQuery).data); }
 export function useSettings() { return useSuspenseQuery(settingsQuery).data; }
 
-/** Parcelamento no cartão de um produto, só quando o cartão está liberado para ele. */
+/** Parcelamento no cartão (só com o cartão ligado e o Asaas conectado). */
 export function cardPlan(p: LiveProduct, s: PublicSettings): Installment[] {
-  if (!s.card_enabled || !p.cardAvailable) return [];
+  if (!s.card_enabled) return [];
   return installmentPlan(p.price, s.installment_rates, s.installments_max);
 }
 
@@ -56,6 +48,7 @@ export const quoteShipping = (cep: string) => quoteShippingFn({ data: { cep } })
 export const createOrder = (input: CreateOrderInput) => createOrderFn({ data: input });
 export const getOrderPublic = (orderNumber: string, token: string) => getOrderPublicFn({ data: { orderNumber, token } });
 export const getVisitorLocation = () => getVisitorLocationFn();
+export const switchToPayOnDelivery = (orderNumber: string, token: string, codMethod?: string) => switchToPayOnDeliveryFn({ data: { orderNumber, token, codMethod } });
 
 export function waLink(number: string, text: string): string | null {
   const n = number.replace(/\D/g, "");

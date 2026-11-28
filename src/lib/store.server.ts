@@ -1,6 +1,7 @@
 // Somente servidor. Importar apenas com `await import()` dentro de handlers.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { canTransition, newToken, resolveTarget, toVegaPhone, type OrderStatus } from "./order-rules";
+import { canTransition, newToken, resolveTarget, type OrderStatus } from "./order-rules";
+import type { AsaasEnv } from "./asaas.server";
 import type { Database } from "@/integrations/supabase/types";
 
 export const db = supabaseAdmin;
@@ -21,72 +22,25 @@ export async function setSecret(key: string, value: string) {
   const { error } = await db.from("app_secrets").upsert({ key, value, updated_at: new Date().toISOString() });
   if (error) throw new Error("secret save failed");
 }
-export async function ensureWebhookSecret(): Promise<string> {
-  const cur = await getSecret("vega_webhook_secret");
+/** Token que o Asaas envia no cabeçalho `asaas-access-token` do webhook. Gerado uma vez e mostrado no painel. */
+export async function ensureAsaasWebhookToken(): Promise<string> {
+  const cur = await getSecret("asaas_webhook_token");
   if (cur) return cur;
-  const s = newToken() + newToken();
-  await setSecret("vega_webhook_secret", s);
-  return s;
+  const t = newToken() + newToken();
+  await setSecret("asaas_webhook_token", t);
+  return t;
 }
 
-export async function vegaConfig(settings?: SettingsRow) {
+/** Asaas pronto quando há chave da API e o endereço público do site (para o retorno do cartão). */
+export async function asaasConfig(settings?: SettingsRow) {
   const s = settings ?? (await getSettings());
-  const apiKey = await getSecret("vega_api_key");
-  const ready = !!(apiKey && s.vega_base_url && s.vega_domain);
-  return { ready, apiKey, baseUrl: s.vega_base_url.replace(/\/+$/, ""), domain: s.vega_domain, siteUrl: s.site_url.replace(/\/+$/, "") };
+  const apiKey = await getSecret("asaas_api_key");
+  const env: AsaasEnv = s.asaas_env === "sandbox" ? "sandbox" : "production";
+  const siteUrl = s.site_url.replace(/\/+$/, "");
+  return { ready: !!(apiKey && siteUrl), apiKey, env, siteUrl };
 }
 
-export function webhookUrl(siteUrl: string, secret: string) {
-  return siteUrl ? `${siteUrl.replace(/\/+$/, "")}/api/public/vega-webhook?s=${secret}` : "";
-}
-
-export type VegaPixResult = { transactionToken: string | null; paymentStatus: string | null; pixCopyPaste: string | null };
-type PixOpts = { siteUrl: string; webhookSecret: string; description: string; imagePath: string };
-
-/** Cria a cobrança Pix na Vega (pedido inteiro ou só o sinal). `f` permite mock nos testes. */
-export async function createVegaPix(order: OrderRow, opts: PixOpts & { apiKey: string; baseUrl: string; domain: string }, f: typeof fetch = fetch): Promise<VegaPixResult> {
-  const body = buildVegaPixBody(order, opts);
-  const res = await f(`${opts.baseUrl}/api/checkout`, {
-    method: "POST",
-    headers: { "api-key": opts.apiKey, "x-domain": opts.domain, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = (await res.json().catch(() => null)) as { data?: Record<string, unknown> } | null;
-  if (!res.ok || !json?.data) throw new Error(`vega http ${res.status}`);
-  const d = json.data;
-  return {
-    transactionToken: typeof d["transaction_token"] === "string" ? d["transaction_token"] : null,
-    paymentStatus: typeof d["payment_status"] === "string" ? d["payment_status"] : null,
-    pixCopyPaste: typeof d["pix_copy_paste"] === "string" ? d["pix_copy_paste"] : null,
-  };
-}
-
-/**
- * Corpo do POST /api/checkout conforme a documentação da Vega.
- * Pedido com sinal (deposit_cents > 0): cobra só o sinal, como um item "Sinal de reserva".
- */
-export function buildVegaPixBody(o: OrderRow, opts: PixOpts) {
-  const img = opts.imagePath.startsWith("http") ? opts.imagePath : `${opts.siteUrl}${opts.imagePath}`;
-  const isDeposit = (o.deposit_cents ?? 0) > 0;
-  const products = isDeposit
-    ? [{ code: `${o.product_slug}-sinal`, name: `Sinal de reserva — ${o.product_name} (pedido ${o.order_number})`, price: o.deposit_cents, is_digital: false, quantity: 1,
-        description: `Sinal descontado do total. Restante na entrega/retirada: R$ ${(o.balance_cents / 100).toFixed(2).replace(".", ",")}`, image_url: img }]
-    : [{ code: o.product_slug, name: o.product_name, price: o.unit_price_cents, is_digital: false, quantity: o.quantity, description: opts.description, image_url: img }];
-  const payment = isDeposit
-    ? { method: "pix", payment_value: o.deposit_cents, freight_value: 0, discount_value: 0, external_code: o.order_number, currency: "BRL" }
-    : { method: "pix", payment_value: o.subtotal_cents + o.freight_cents - o.discount_cents, freight_value: o.freight_cents, discount_value: 0, external_code: o.order_number, currency: "BRL" };
-  const body: Record<string, unknown> = {
-    customer: {
-      name: o.customer_name, document: o.customer_cpf.replace(/\D/g, ""), email: o.customer_email, phone: toVegaPhone(o.customer_phone),
-      address: { street: o.street ?? "", number: o.number ?? "", district: o.district ?? "", zipcode: (o.cep ?? "").replace(/\D/g, ""), city: o.city ?? "", state: o.uf ?? "", complement: o.complement ?? "" },
-    },
-    products,
-    payment,
-    notification_url: `${opts.siteUrl}/api/public/vega-webhook?s=${opts.webhookSecret}`,
-  };
-  for (const k of ["src", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const) if (o[k]) body[k] = o[k];
-  return body;
-}
+export const asaasWebhookUrl = (siteUrl: string) => (siteUrl ? `${siteUrl.replace(/\/+$/, "")}/api/public/asaas-webhook` : "");
 
 async function notifyMeta(order: OrderRow) {
   const { sendPurchase } = await import("./meta.server");

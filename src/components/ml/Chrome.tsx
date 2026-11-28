@@ -1,15 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { BadgeCheck, Bike, Home, MapPin, MessageCircle } from "lucide-react";
 import type { ReactNode } from "react";
-import { mapsUrl, store } from "@/config/store";
-import { useSettings, waLink } from "@/lib/api";
+import { store, storeMapsUrl, stores } from "@/config/store";
+import { useNearestStore, useWhatsAppLink } from "@/lib/location";
 import { products } from "@/data/products";
 import { cn } from "@/lib/utils";
 
 /** Barra inferior do app (só no celular): Início, Motos, Atendimento, Loja. */
 export function BottomNav({ active }: { active?: "inicio" | "motos" }) {
-  const s = useSettings();
-  const wa = waLink(s.whatsapp_number, "Olá, Lima! Vim pelo site.");
+  const near = useNearestStore();
+  const wa = useWhatsAppLink("Olá, Lima! Vim pelo site.");
+  const mapsUrl = storeMapsUrl(near);
   const item = "flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-foreground/80";
   const on = "text-primary font-semibold";
   return (
@@ -45,18 +46,24 @@ export const Full = ({ className }: { className?: string }) => (
 );
 
 export function SiteFooter() {
+  const near = useNearestStore();
+  const byUf = ["MG", "GO", "BA"].map((uf) => ({ uf, list: stores.filter((x) => x.uf === uf) })).filter((g) => g.list.length);
   return (
     <footer className="mt-6 border-t border-border bg-card pb-20 text-[13px] text-muted-foreground md:pb-0">
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:grid-cols-3">
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <img src="/brand/lima-logo.png" alt="Lima Multimarcas" width={156} height={48} loading="lazy" className="h-12 w-auto" />
-          <p className="mt-2">Motos elétricas em {store.city}</p>
+          <p className="mt-2">Motos elétricas em {stores.length} lojas em Minas Gerais, Goiás e Bahia.</p>
         </div>
         <div>
-          <p className="mb-1 font-semibold text-foreground">Loja física</p>
-          <p>{store.address}</p><p>{store.addressReference}</p>
-          <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-link">Como chegar</a>
+          <p className="mb-1 font-semibold text-foreground">Loja mais perto de você</p>
+          <p>{near.name}</p><p>{near.address ? `${near.address} · ` : ""}{near.city} - {near.uf}</p>
+          <a href={storeMapsUrl(near)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-link">Como chegar</a>
         </div>
+        <nav aria-label="Lojas do grupo">
+          <p className="mb-1 font-semibold text-foreground">Nossas lojas</p>
+          {byUf.map((g) => <p key={g.uf}><span className="font-semibold">{g.uf}:</span> {g.list.map((x) => x.city).join(", ")}</p>)}
+        </nav>
         <nav aria-label="Modelos">
           <p className="mb-1 font-semibold text-foreground">Modelos</p>
           <ul className="space-y-1">{products.map((p) => <li key={p.slug}><Link to="/moto/$slug" params={{ slug: p.slug }} className="hover:text-link">{p.name}</Link></li>)}</ul>

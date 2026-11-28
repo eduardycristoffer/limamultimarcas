@@ -1,6 +1,7 @@
 const CART = "lima:buy";
 const UTM = "lima:utm";
-export type BuyIntent = { slug: string; quantity: number };
+/** `color`: cor escolhida. `pay`: "cod" quando o cliente tocou em "Comprar e pagar na entrega". */
+export type BuyIntent = { slug: string; quantity: number; color?: string | undefined; pay?: "cod" | undefined };
 export const setBuyIntent = (b: BuyIntent) => sessionStorage.setItem(CART, JSON.stringify(b));
 export const getBuyIntent = (): BuyIntent | null => { try { return JSON.parse(sessionStorage.getItem(CART) || "null"); } catch { return null; } };
 const KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "src"];

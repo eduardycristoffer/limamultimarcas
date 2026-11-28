@@ -1,14 +1,16 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Armchair, BatteryCharging, Box, CircleDot, Flashlight, Leaf, Play, ShoppingBasket, Sparkles, Zap } from "lucide-react";
-import type { Product } from "@/data/products";
+import type { Product, ProductColor } from "@/data/products";
 import { cn } from "@/lib/utils";
 import { OfficialStore } from "./Chrome";
 
 const ICONS = { zap: Zap, battery: BatteryCharging, basket: ShoppingBasket, seat: Armchair, leaf: Leaf, retro: Sparkles, box: Box, light: Flashlight, disc: CircleDot } as const;
 
-type Slide = { kind: "white" | "badges" | "studio" | "video"; thumb: string; alt: string };
+type Slide = { kind: "white" | "badges" | "studio" | "video" | "photo"; thumb: string; alt: string };
 
-export function slidesFor(p: Product): Slide[] {
+/** Fotos da cor escolhida; sem fotos próprias, usa as fotos padrão do produto (com vídeo). */
+export function slidesFor(p: Product, color?: ProductColor | null): Slide[] {
+  if (color?.photos?.length) return color.photos.map((src, i) => ({ kind: "photo" as const, thumb: src, alt: `${p.name} na cor ${color.name.toLowerCase()}, foto ${i + 1}` }));
   return [
     { kind: "white", thumb: p.images.white, alt: `${p.title}, foto de frente em fundo branco` },
     { kind: "badges", thumb: p.images.street, alt: `${p.name} estacionada na rua, com os principais destaques` },
@@ -51,14 +53,17 @@ function SlideBody({ p, s, active }: { p: Product; s: Slide; active: boolean }) 
       </div>
     );
   }
-  const src = s.kind === "white" ? p.images.white : p.images.studio;
-  return <img src={src} alt={s.alt} width={1200} height={1200} loading={s.kind === "white" ? "eager" : "lazy"} fetchPriority={s.kind === "white" ? "high" : undefined} className="h-full w-full object-contain" />;
+  const src = s.kind === "photo" ? s.thumb : s.kind === "white" ? p.images.white : p.images.studio;
+  const first = s.kind === "white" || (s.kind === "photo" && s.alt.endsWith("foto 1"));
+  return <img src={src} alt={s.alt} width={1200} height={1200} loading={first ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined} className="h-full w-full bg-card object-contain" />;
 }
 
-export function MediaGallery({ p }: { p: Product }) {
-  const slides = slidesFor(p);
+export function MediaGallery({ p, color }: { p: Product; color?: ProductColor | null }) {
+  const slides = slidesFor(p, color);
   const [active, setActive] = useState(0);
   const track = useRef<HTMLDivElement>(null);
+  // Trocou a cor: volta para a primeira foto.
+  useEffect(() => { setActive(0); track.current?.scrollTo({ left: 0 }); }, [color?.name]);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
   const go = (i: number) => { setActive(i); track.current?.scrollTo({ left: i * track.current.clientWidth, behavior: "smooth" }); };
   const cur = slides[active] ?? slides[0]!;
@@ -70,7 +75,7 @@ export function MediaGallery({ p }: { p: Product }) {
         <div ref={track} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto bg-card" aria-label="Fotos e vídeo do produto"
           onScroll={(e) => setActive(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {slides.map((s, i) => (
-            <div key={s.kind} className="relative aspect-square w-full shrink-0 snap-center" aria-roledescription="slide" aria-label={`${i + 1} de ${slides.length}`}>
+            <div key={`${i}-${s.thumb}`} className="relative aspect-square w-full shrink-0 snap-center" aria-roledescription="slide" aria-label={`${i + 1} de ${slides.length}`}>
               <SlideBody p={p} s={s} active={active === i} />
             </div>
           ))}
@@ -83,7 +88,7 @@ export function MediaGallery({ p }: { p: Product }) {
       <div className="hidden gap-3 md:flex">
         <div className="flex flex-col gap-2">
           {slides.map((s, i) => (
-            <button key={s.kind} type="button" onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} aria-label={s.alt}
+            <button key={`${i}-${s.thumb}`} type="button" onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} aria-label={s.alt}
               className={cn("relative h-14 w-14 overflow-hidden rounded-md border bg-card", active === i ? "border-2 border-link" : "border-border")}>
               <img src={s.thumb} alt="" width={56} height={56} loading="lazy" className="h-full w-full object-cover" />
               {s.kind === "video" && <span className="absolute inset-0 flex items-center justify-center bg-black/30"><Play className="h-5 w-5 fill-white text-white" /></span>}
@@ -91,7 +96,7 @@ export function MediaGallery({ p }: { p: Product }) {
           ))}
         </div>
         <div className="relative aspect-square flex-1 overflow-hidden rounded-md bg-card"
-          onMouseMove={(e) => { if (cur.kind !== "white" && cur.kind !== "studio") return; const r = e.currentTarget.getBoundingClientRect(); setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
+          onMouseMove={(e) => { if (cur.kind !== "white" && cur.kind !== "studio" && cur.kind !== "photo") return; const r = e.currentTarget.getBoundingClientRect(); setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
           onMouseLeave={() => setZoom(null)}>
           <div className={cn("h-full w-full transition-transform duration-100", zoom && "cursor-zoom-in")} style={zoom ? { transform: "scale(2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}>
             <SlideBody p={p} s={cur} active />
@@ -99,7 +104,7 @@ export function MediaGallery({ p }: { p: Product }) {
         </div>
       </div>
       <div className="sr-only">
-        {slides.map((s, i) => <button key={s.kind} type="button" onClick={() => go(i)}>Ir para {s.alt}</button>)}
+        {slides.map((s, i) => <button key={`${i}-${s.thumb}`} type="button" onClick={() => go(i)}>Ir para {s.alt}</button>)}
       </div>
     </>
   );

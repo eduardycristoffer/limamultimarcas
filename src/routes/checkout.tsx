@@ -6,15 +6,17 @@ import { z } from "zod";
 import { ArrowLeft, CreditCard, HandCoins, Loader2, Lock, MapPin, QrCode, Store } from "lucide-react";
 import { toast } from "sonner";
 import { Full } from "@/components/ml/Chrome";
+import { ExitOffer } from "@/components/ml/ExitOffer";
+import { pickColor } from "@/components/ml/ColorPicker";
 import { moneyCents } from "@/components/ml/Price";
 import { getBuyIntent, getTracking } from "@/lib/checkout-store";
 import { isValidCpf, maskCep, maskCpf, maskPhone, onlyDigits } from "@/lib/format";
-import type { ShippingQuote } from "@/lib/shipping";
+import { storesByDistance, type ShippingQuote } from "@/lib/shipping";
 import { cardPlan, catalogQuery, createOrder, quoteShipping, settingsQuery, useProducts, useSettings, type LiveProduct } from "@/lib/api";
 import { depositFor, paymentAvailability, type PaymentMethod } from "@/lib/order-rules";
-import { locationFromQuote, setDeliveryLocation, useDeliveryLocation } from "@/lib/location";
+import { locationFromQuote, setDeliveryLocation, useDeliveryLocation, useNearestStore } from "@/lib/location";
 import { fbIds, getConsent, track } from "@/lib/meta-pixel";
-import { store } from "@/config/store";
+import { getStore, stores, storeAddressLine } from "@/config/store";
 import { cn } from "@/lib/utils";
 
 type DeliveryMethod = "full" | "pickup";
@@ -55,10 +57,10 @@ type Form = z.infer<typeof schema>;
 
 function Checkout() {
   const products = useProducts();
-  const [intent, setIntent] = useState<{ p: LiveProduct; qty: number } | null | undefined>(undefined);
+  const [intent, setIntent] = useState<{ p: LiveProduct; qty: number; color: string | null; cod: boolean } | null | undefined>(undefined);
   useEffect(() => {
     const b = getBuyIntent(); const p = b && products.find((x) => x.slug === b.slug);
-    setIntent(p && p.stock > 0 ? { p, qty: Math.min(Math.max(1, b!.quantity), p.stock) } : null);
+    setIntent(p && p.stock > 0 ? { p, qty: Math.min(Math.max(1, b!.quantity), p.stock), color: pickColor(p, b!.color)?.name ?? null, cod: b!.pay === "cod" } : null);
   }, [products]);
   if (intent === undefined) return <Shell title="Finalizar compra" onBack={null}><div className="m-3 h-64 animate-pulse rounded-md bg-card" /></Shell>;
   if (intent === null) return (
@@ -67,7 +69,7 @@ function Checkout() {
       <Link to="/" className="mt-4 inline-flex h-12 items-center rounded-md bg-primary px-6 font-semibold text-primary-foreground">Ver as motos</Link>
     </div></Shell>
   );
-  return <CheckoutFlow p={intent.p} qty={intent.qty} />;
+  return <CheckoutFlow p={intent.p} qty={intent.qty} color={intent.color} preferCod={intent.cod} />;
 }
 
 function Shell({ title, onBack, children, bottom }: { title: string; onBack: (() => void) | null; children: React.ReactNode; bottom?: React.ReactNode }) {
@@ -90,10 +92,14 @@ function Shell({ title, onBack, children, bottom }: { title: string; onBack: (()
 const input = "h-12 w-full rounded-md border border-input bg-card px-3 text-[16px] focus:border-link focus:outline-none focus:ring-1 focus:ring-link";
 const STEPS = ["Seus dados", "Como receber", "Como pagar", "Revise e confirme"] as const;
 
-function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
+function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveProduct; qty: number; color: string | null; preferCod: boolean }) {
   const s = useSettings();
   const navigate = useNavigate();
   const loc = useDeliveryLocation();
+  const near = useNearestStore();
+  const [preferCod, setPreferCod] = useState(preferCodInitial);
+  const [pickupStore, setPickupStore] = useState<string | null>(null);
+  const [allStores, setAllStores] = useState(false);
   const [step, setStep] = useState(0);
   const [delivery, setDelivery] = useState<DeliveryMethod>("full");
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
@@ -118,11 +124,17 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
   const deposit = depositFor(total, s.deposit_cents);
   const plan = useMemo(() => cardPlan({ ...p, price: total }, s), [p, total, s]);
   const avail = paymentAvailability({
-    pixEnabled: s.pix_available, vegaConfigured: s.deposit_available, cardEnabled: s.card_enabled, codEnabled: s.cod_enabled,
-    productCardUrl: p.cardAvailable ? "sim" : null, delivery, distanceKm: quote?.distanceKm ?? null, payOnDeliveryMaxKm: s.pay_on_delivery_max_km, depositCents: s.deposit_cents,
+    pixEnabled: s.pix_available, gatewayReady: s.deposit_available, cardEnabled: s.card_enabled, codEnabled: s.cod_enabled,
+    delivery, distanceKm: quote?.distanceKm ?? null, payOnDeliveryMaxKm: s.pay_on_delivery_max_km, depositCents: s.deposit_cents,
   });
   const isCod = payment === "pagar_na_entrega" || payment === "pagar_na_loja";
-  const payNow = payment === "pix" ? total : isCod ? deposit : payment === "cartao_vega" ? (plan.find((i) => i.n === simN)?.totalCents ?? total) : total;
+  const codMethodForDelivery: PaymentMethod = delivery === "pickup" ? "pagar_na_loja" : "pagar_na_entrega";
+  const payNow = payment === "pix" ? total : isCod ? deposit : payment === "cartao" ? (plan.find((i) => i.n === simN)?.totalCents ?? total) : total;
+  // Lojas para retirada: da mais perto do CEP para a mais longe.
+  const pickupList = useMemo(() => (quote?.coords ? storesByDistance(quote.coords).map((x) => x.store) : stores), [quote]);
+  const chosenStore = getStore(pickupStore) ?? getStore(quote?.storeSlug) ?? near;
+  // Quem veio por "Comprar e pagar na entrega" já chega com a opção marcada.
+  useEffect(() => { if (step === 2 && preferCod && !payment && avail[codMethodForDelivery].ok) setPayment(codMethodForDelivery); }, [step, preferCod, payment, avail, codMethodForDelivery]);
 
   async function onCep(raw: string) {
     const m = maskCep(raw); setValue("cep", m);
@@ -149,6 +161,7 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
     }
     if (step === 2) {
       if (!payment) return void toast.error("Escolha como pagar.");
+      if (payment === "cartao" && !simN) return void toast.error("Escolha em quantas vezes quer pagar no cartão.");
       track("AddPaymentInfo", { content_ids: [p.slug], value: total / 100, currency: "BRL" });
       setStep(3); return;
     }
@@ -160,10 +173,13 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
     setSubmitting(true);
     try {
       const r = await createOrder({
-        productSlug: p.slug, quantity: qty,
+        productSlug: p.slug, quantity: qty, color: color ?? undefined,
         customer: { name: f.name.trim(), cpf: f.cpf, email: f.email.trim(), phone: f.phone },
-        delivery: { method: delivery, cep: f.cep, street: f.street, number: f.number, complement: f.complement || undefined, district: f.district || undefined, city: f.city || undefined, uf: f.uf || undefined },
-        payment: { method: payment, codMethod: isCod ? codMethod : undefined },
+        delivery: {
+          method: delivery, cep: f.cep, street: f.street, number: f.number, complement: f.complement || undefined, district: f.district || undefined, city: f.city || undefined, uf: f.uf || undefined,
+          storeSlug: delivery === "pickup" ? chosenStore.slug : undefined,
+        },
+        payment: { method: payment, codMethod: isCod ? codMethod : undefined, installments: payment === "cartao" ? simN ?? 1 : undefined },
         tracking: getTracking(),
         meta: { consent: getConsent() === "granted", ...fbIds() },
         website: f.website || undefined,
@@ -176,7 +192,15 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
   }, () => { toast.error("Confira seus dados."); setStep(0); });
 
   const Err = ({ k }: { k: keyof Form }) => errors[k] ? <p className="mt-1 text-[13px] text-destructive">{errors[k]?.message as string}</p> : null;
-  const cta = step === 3 ? (submitting ? "Enviando..." : isCod && deposit > 0 ? `Confirmar e pagar ${moneyCents(deposit)}` : payment === "cartao_vega" ? "Ir para o pagamento" : "Confirmar a compra") : "Continuar";
+  const cta = step === 3 ? (submitting ? "Enviando..." : isCod && deposit > 0 ? `Confirmar e pagar ${moneyCents(deposit)}` : payment === "cartao" ? "Ir para o pagamento" : "Confirmar a compra") : "Continuar";
+
+  // Quer sair sem pagar? Oferece pagar na entrega (uma vez por visita).
+  const acceptCod = () => {
+    setPreferCod(true);
+    if (step < 2) { toast.success("Combinado! No próximo passo, a opção Pague na entrega já vem marcada."); return; }
+    if (avail[codMethodForDelivery].ok) { setPayment(codMethodForDelivery); setStep(2); return; }
+    if (avail.pagar_na_loja.ok || s.cod_enabled) { setDelivery("pickup"); setStep(1); toast("Para pagar na entrega, escolha a loja para retirar ou um endereço mais perto."); }
+  };
 
   const bottom = (
     <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card shadow-[0_-2px_8px_rgba(0,0,0,0.06)] md:hidden">
@@ -226,7 +250,7 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
                     <F label="Número" id="number" className="col-span-2"><input id="number" inputMode="numeric" className={input} {...register("number")} /><Err k="number" /></F>
                     <F label="Complemento (opcional)" id="complement" className="col-span-4"><input id="complement" className={input} {...register("complement")} /></F>
                     <F label="Bairro" id="district" className="col-span-6"><input id="district" className={input} {...register("district")} /></F>
-                    <p className="col-span-6 flex items-center gap-1 text-[14px] text-muted-foreground"><MapPin className="h-4 w-4" />{quote.address.city} - {quote.address.uf}{quote.distanceKm != null && ` · a ~${quote.distanceKm} km da loja`}</p>
+                    <p className="col-span-6 flex items-center gap-1 text-[14px] text-muted-foreground"><MapPin className="h-4 w-4" />{quote.address.city} - {quote.address.uf}{quote.distanceKm != null && (quote.distanceKm <= 3 ? " · na cidade de uma das nossas lojas" : ` · a ~${quote.distanceKm} km da loja mais perto`)}</p>
                   </div>
                 )}
               </Card>
@@ -238,9 +262,24 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
                       extra={fullOk ? (quote.mode === "free" ? <span className="flex items-center gap-1.5 text-[13px]"><span className="font-semibold text-success-strong">Chega grátis {s.delivery_estimate_text}</span><Full /></span>
                         : quote.mode === "paid" ? <span className="text-[13px]">Fora do raio de frete grátis</span> : <span className="text-[13px] text-muted-foreground">Fora do raio de {s.free_shipping_radius_km} km: frete combinado com a loja</span>) : null}
                       right={fullOk ? (quote.mode === "free" ? <span className="font-semibold text-success-strong">Grátis</span> : quote.freightCents != null ? moneyCents(quote.freightCents) : <span className="text-[13px]">A combinar</span>) : null} />
-                    <Option checked={delivery === "pickup"} onSelect={() => setDelivery("pickup")} title="Retirar na Lima"
-                      desc={`${store.address.split(" — ")[0]} · ${store.addressReference}`} right={<span className="font-semibold text-success-strong">Grátis</span>} last />
+                    <Option checked={delivery === "pickup"} onSelect={() => setDelivery("pickup")} title="Retirar na loja"
+                      desc={`${chosenStore.name} · ${storeAddressLine(chosenStore)}`} right={<span className="font-semibold text-success-strong">Grátis</span>} last />
                   </div>
+                </Card>
+              )}
+              {quote && delivery === "pickup" && (
+                <Card className="p-0">
+                  <p className="px-4 pt-4 text-[15px]">Em qual loja você quer retirar?</p>
+                  <div role="radiogroup" aria-label="Loja para retirada" className="mt-1">
+                    {(allStores ? pickupList : pickupList.slice(0, 4).concat(pickupList.slice(4).filter((x) => x.slug === chosenStore.slug))).map((st, i, arr) => (
+                      <Option key={st.slug} checked={chosenStore.slug === st.slug} onSelect={() => setPickupStore(st.slug)} icon={<Store className="h-5 w-5 text-primary" />}
+                        title={st.name} desc={st.address ? `${st.address} · ${st.city} - ${st.uf}` : `${st.city} - ${st.uf} · a loja envia o endereço pelo WhatsApp`}
+                        extra={i === 0 && quote.coords ? <span className="text-[12px] font-semibold text-success-strong">Mais perto de você</span> : undefined} last={i === arr.length - 1 && allStores} />
+                    ))}
+                  </div>
+                  {!allStores && pickupList.length > 4 && (
+                    <button type="button" onClick={() => setAllStores(true)} className="h-12 w-full border-t border-line text-[15px] text-link">Ver todas as {pickupList.length} lojas</button>
+                  )}
                 </Card>
               )}
             </>
@@ -252,16 +291,21 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
                 <div role="radiogroup" aria-label="Forma de pagamento">
                   <Option checked={payment === "pix"} disabled={!avail.pix.ok} onSelect={() => setPayment("pix")} icon={<QrCode className="h-6 w-6 text-primary" />}
                     title="Pix" desc={avail.pix.ok ? "Aprovação na hora" : avail.pix.reason ?? ""} right={avail.pix.ok ? moneyCents(total) : null} />
-                  {s.cod_enabled && (delivery === "full" ? (
-                    <Option checked={payment === "pagar_na_entrega"} disabled={!avail.pagar_na_entrega.ok} onSelect={() => setPayment("pagar_na_entrega")} icon={<HandCoins className="h-6 w-6 text-primary" />}
-                      title="Pague na entrega" desc={avail.pagar_na_entrega.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} quando a moto chegar` : "Você paga quando a moto chegar") : avail.pagar_na_entrega.reason ?? ""} />
-                  ) : (
-                    <Option checked={payment === "pagar_na_loja"} disabled={!avail.pagar_na_loja.ok} onSelect={() => setPayment("pagar_na_loja")} icon={<Store className="h-6 w-6 text-primary" />}
-                      title="Pague na retirada" desc={avail.pagar_na_loja.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} na loja` : "Você paga quando retirar") : avail.pagar_na_loja.reason ?? ""} />
-                  ))}
-                  {avail.cartao_vega.ok && plan.length > 0 && (
-                    <Option checked={payment === "cartao_vega"} onSelect={() => setPayment("cartao_vega")} icon={<CreditCard className="h-6 w-6 text-primary" />}
-                      title="Cartão de crédito" desc={`Em até ${plan.at(-1)!.n}x · você conclui no checkout seguro da Vega`} last />
+                  {avail.cartao.ok && plan.length > 0 && (
+                    <Option checked={payment === "cartao"} onSelect={() => setPayment("cartao")} icon={<CreditCard className="h-6 w-6 text-primary" />}
+                      title="Cartão de crédito" desc={`Em até ${plan.at(-1)!.n}x · você paga na página segura do Asaas`} />
+                  )}
+                  {s.cod_enabled && (
+                    <div className="border-2 border-primary bg-primary-soft">
+                      <p className="flex items-center gap-1.5 px-4 pt-3 text-[12px] font-bold uppercase tracking-wide text-primary"><HandCoins className="h-4 w-4" aria-hidden />Pague só quando receber</p>
+                      {delivery === "full" ? (
+                        <Option checked={payment === "pagar_na_entrega"} disabled={!avail.pagar_na_entrega.ok} onSelect={() => setPayment("pagar_na_entrega")} icon={<HandCoins className="h-6 w-6 text-primary" />}
+                          title="Pague na entrega" desc={avail.pagar_na_entrega.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} quando a moto chegar` : "Você paga quando a moto chegar") : avail.pagar_na_entrega.reason ?? ""} last />
+                      ) : (
+                        <Option checked={payment === "pagar_na_loja"} disabled={!avail.pagar_na_loja.ok} onSelect={() => setPayment("pagar_na_loja")} icon={<Store className="h-6 w-6 text-primary" />}
+                          title="Pague na retirada" desc={avail.pagar_na_loja.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} na loja` : "Você paga quando retirar") : avail.pagar_na_loja.reason ?? ""} last />
+                      )}
+                    </div>
                   )}
                 </div>
               </Card>
@@ -274,14 +318,14 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
                   ))}</div>
                 </Card>
               )}
-              {payment === "cartao_vega" && (
+              {payment === "cartao" && (
                 <Card>
-                  <label htmlFor="sim" className="mb-2 block text-[15px]">Simule as parcelas</label>
+                  <label htmlFor="sim" className="mb-2 block text-[15px]">Em quantas vezes?</label>
                   <select id="sim" value={simN ?? ""} onChange={(e) => setSimN(e.target.value ? Number(e.target.value) : null)} className={input}>
                     <option value="">Escolha a quantidade de parcelas</option>
                     {plan.map((i) => <option key={i.n} value={i.n}>{i.n}x {moneyCents(i.perCents)} {i.ratePct ? `(total ${moneyCents(i.totalCents)})` : "(à vista)"}</option>)}
                   </select>
-                  <p className="mt-2 text-[12px] text-muted-foreground">A escolha final das parcelas é feita no checkout da Vega.</p>
+                  <p className="mt-2 text-[12px] text-muted-foreground">Depois de confirmar, você digita os dados do cartão na página segura do Asaas.</p>
                 </Card>
               )}
             </>
@@ -292,16 +336,16 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
               <Card>
                 <div className="flex gap-3">
                   <img src={p.images.white} alt="" width={64} height={64} className="h-16 w-16 rounded-md border border-line object-contain" />
-                  <div className="min-w-0"><p className="line-clamp-2 text-[15px]">{p.title}</p><p className="text-[13px] text-muted-foreground">Quantidade: {qty}</p><p className="mt-1">{moneyCents(subtotal)}</p></div>
+                  <div className="min-w-0"><p className="line-clamp-2 text-[15px]">{p.title}</p><p className="text-[13px] text-muted-foreground">{color ? `Cor: ${color} · ` : ""}Quantidade: {qty}</p><p className="mt-1">{moneyCents(subtotal)}</p></div>
                 </div>
               </Card>
               <Card>
                 <Row label="Entrega" onEdit={() => setStep(1)}>
-                  {delivery === "pickup" ? <>Retirar na Lima · {store.address.split(" — ")[0]}</> : <>{v.street}, {v.number}{v.complement ? ` — ${v.complement}` : ""} · {v.city} - {v.uf}</>}
+                  {delivery === "pickup" ? <>Retirar na {chosenStore.name} · {storeAddressLine(chosenStore)}</> : <>{v.street}, {v.number}{v.complement ? ` — ${v.complement}` : ""} · {v.city} - {v.uf}</>}
                   {delivery === "full" && quote?.mode === "free" && <span className="block text-success-strong">Chega grátis {s.delivery_estimate_text}</span>}
                 </Row>
                 <Row label="Pagamento" onEdit={() => setStep(2)}>
-                  {payment === "pix" ? "Pix à vista" : payment === "cartao_vega" ? "Cartão de crédito (checkout da Vega)" : `${payment === "pagar_na_loja" ? "Pague na retirada" : "Pague na entrega"} · ${codMethod}`}
+                  {payment === "pix" ? "Pix à vista" : payment === "cartao" ? `Cartão de crédito em ${simN ?? 1}x (página segura do Asaas)` : `${payment === "pagar_na_loja" ? "Pague na retirada" : "Pague na entrega"} · ${codMethod}`}
                 </Row>
                 <Row label="Seus dados" onEdit={() => setStep(0)} last>{v.name} · {v.email}</Row>
               </Card>
@@ -321,13 +365,15 @@ function CheckoutFlow({ p, qty }: { p: LiveProduct; qty: number }) {
               <h2 className="mb-3 text-[16px]">Resumo da compra</h2>
               <div className="flex gap-3 border-b border-line pb-3">
                 <img src={p.images.white} alt="" width={56} height={56} className="h-14 w-14 rounded-md border border-line object-contain" />
-                <p className="line-clamp-2 text-[14px]">{p.title}<span className="block text-muted-foreground">Quantidade: {qty}</span></p>
+                <p className="line-clamp-2 text-[14px]">{p.title}<span className="block text-muted-foreground">{color ? `Cor: ${color} · ` : ""}Quantidade: {qty}</span></p>
               </div>
               <Totals subtotal={subtotal} freight={freight} delivery={delivery} total={total} deposit={isCod ? deposit : 0} quote={quote} bare />
             </Card>
           </div>
         </aside>
       </form>
+      <ExitOffer enabled={s.cod_enabled && !isCod && !submitting} allowPath={(path) => path.startsWith("/pedido")}
+        deposit={deposit} balance={total - deposit} methods={s.cod_methods} payLabel={payment === "cartao" ? "o cartão" : "o Pix"} pickup={delivery === "pickup"} onAccept={acceptCod} />
     </Shell>
   );
 }

@@ -59,7 +59,7 @@ export const STATUS_LABEL: Record<string, string> = {
   aguardando_sinal: "Aguardando sinal", aguardando_pagamento: "Aguardando pagamento", pago: "Pago", recusado: "Recusado", expirado: "Expirado", estornado: "Estornado",
   aguardando_entrega: "A entregar", aguardando_retirada: "A retirar", entregue: "Entregue", cancelado: "Cancelado",
 };
-export const METHOD_LABEL: Record<string, string> = { pix: "Pix", cartao_vega: "Cartão (Vega)", pagar_na_entrega: "Pagar na entrega", pagar_na_loja: "Pagar na loja" };
+export const METHOD_LABEL: Record<string, string> = { pix: "Pix", cartao: "Cartão (Asaas)", cartao_vega: "Cartão (Vega)", pagar_na_entrega: "Pagar na entrega", pagar_na_loja: "Pagar na loja" };
 export function StatusBadge({ status }: { status: string }) {
   const tone = status === "pago" || status === "entregue" ? "bg-success text-success-foreground"
     : ["cancelado", "recusado", "expirado", "estornado"].includes(status) ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground";

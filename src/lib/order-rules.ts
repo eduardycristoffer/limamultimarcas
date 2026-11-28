@@ -14,12 +14,12 @@ export function freightFor(roadKm: number | null, s: ShippingSettings): { mode: 
   return { mode: "arrange", freightCents: null };
 }
 
-export type PaymentMethod = "pix" | "cartao_vega" | "pagar_na_entrega" | "pagar_na_loja";
+/** `cartao_vega` só existe em pedidos antigos; os novos usam `cartao` (Asaas). */
+export type PaymentMethod = "pix" | "cartao" | "pagar_na_entrega" | "pagar_na_loja";
 export type PaymentContext = {
   pixEnabled: boolean; cardEnabled: boolean; codEnabled: boolean;
-  /** Vega pronta para gerar Pix (chave + subdomínio + domínio + endereço do site). */
-  vegaConfigured: boolean;
-  productCardUrl: string | null;
+  /** Asaas pronto para cobrar (chave + endereço do site). */
+  gatewayReady: boolean;
   delivery: "full" | "pickup";
   distanceKm: number | null;
   payOnDeliveryMaxKm: number;
@@ -30,10 +30,10 @@ export type PaymentAvailability = Record<PaymentMethod, { ok: boolean; reason?: 
 
 export function paymentAvailability(c: PaymentContext): PaymentAvailability {
   const codInRange = c.delivery === "full" && c.distanceKm != null && c.distanceKm <= c.payOnDeliveryMaxKm;
-  const depositReady = (c.depositCents ?? 0) <= 0 || c.vegaConfigured;
+  const depositReady = (c.depositCents ?? 0) <= 0 || c.gatewayReady;
   return {
-    pix: c.pixEnabled && c.vegaConfigured ? { ok: true } : { ok: false, reason: "Pix indisponível no momento" },
-    cartao_vega: c.cardEnabled && !!c.productCardUrl ? { ok: true } : { ok: false, reason: "Cartão indisponível para este produto" },
+    pix: c.pixEnabled && c.gatewayReady ? { ok: true } : { ok: false, reason: "Pix indisponível no momento" },
+    cartao: c.cardEnabled && c.gatewayReady ? { ok: true } : { ok: false, reason: "Cartão indisponível no momento" },
     pagar_na_entrega: !c.codEnabled ? { ok: false, reason: "Indisponível" }
       : c.delivery !== "full" ? { ok: false, reason: "Só para entrega no endereço" }
       : !codInRange ? { ok: false, reason: `Disponível só para entregas até ${c.payOnDeliveryMaxKm} km da loja` }
@@ -50,19 +50,19 @@ export const depositFor = (totalCents: number, depositCents: number) => Math.max
 
 export type OrderStatus = "aguardando_sinal" | "aguardando_pagamento" | "pago" | "recusado" | "expirado" | "estornado" | "aguardando_entrega" | "aguardando_retirada" | "entregue" | "cancelado";
 
-/** Mapeia status da Vega para o nosso. null = não altera (pendente/em análise/desconhecido). */
-export function mapVegaStatus(s: unknown): OrderStatus | null {
-  switch (String(s ?? "").toLowerCase()) {
-    case "approved": case "paid": return "pago";
-    case "refused": return "recusado";
-    case "expired": return "expirado";
-    case "refunded": case "chargeback": case "charge_back": return "estornado";
+/** Mapeia o evento do webhook do Asaas para o nosso status. null = não altera. */
+export function mapAsaasEvent(event: unknown): OrderStatus | null {
+  switch (String(event ?? "")) {
+    case "PAYMENT_RECEIVED": case "PAYMENT_CONFIRMED": return "pago";
+    case "PAYMENT_OVERDUE": return "expirado";
+    case "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED": case "PAYMENT_REPROVED_BY_RISK_ANALYSIS": return "recusado";
+    case "PAYMENT_REFUNDED": case "PAYMENT_CHARGEBACK_REQUESTED": return "estornado";
     default: return null;
   }
 }
 
 /**
- * Pedido com sinal: quando o Pix do sinal é aprovado ("pago" na Vega), o pedido não fica "pago" —
+ * Pedido com sinal: quando o Pix do sinal é aprovado ("pago" no Asaas), o pedido não fica "pago" —
  * ele passa a aguardar a entrega/retirada, onde o restante é cobrado.
  */
 export function resolveTarget(order: { status: string; delivery_method: string }, to: OrderStatus): OrderStatus {
@@ -87,23 +87,16 @@ export const canTransition = (from: OrderStatus, to: OrderStatus) => from !== to
 /** Status em que o cliente ainda precisa pagar um Pix. */
 export const AWAITING_PIX: OrderStatus[] = ["aguardando_pagamento", "aguardando_sinal"];
 
-export type WebhookInfo = { token: string | null; externalCode: string | null; status: unknown; method: string | null; totalCents: number | null; email: string | null };
-/** Lê os dois formatos de webhook da Vega (status de transação e "Venda"). Aceita `tansaction_token` (grafia do contrato) e `transaction_token`. */
-export function parseVegaWebhook(raw: unknown): WebhookInfo {
+export type AsaasWebhookInfo = { eventId: string | null; event: string | null; paymentId: string | null; externalReference: string | null; valueCents: number | null; status: string | null };
+/** Lê o corpo do webhook do Asaas ({ id, event, payment: { id, externalReference, value, status } }). */
+export function parseAsaasWebhook(raw: unknown): AsaasWebhookInfo {
   const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const d = (p["data"] && typeof p["data"] === "object" ? p["data"] : {}) as Record<string, unknown>;
-  const pick = (k: string) => (p[k] ?? d[k]) as unknown;
-  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" ? String(v) : null);
-  const totalRaw = pick("total_price") ?? pick("amount");
-  const total = totalRaw == null ? null : Number(String(totalRaw).replace(/\D/g, ""));
-  const customer = (pick("customer") && typeof pick("customer") === "object" ? pick("customer") : {}) as Record<string, unknown>;
+  const pay = (p["payment"] && typeof p["payment"] === "object" ? p["payment"] : {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const value = Number(pay["value"]);
   return {
-    token: str(pick("tansaction_token")) ?? str(pick("transaction_token")),
-    externalCode: str(pick("external_code")),
-    status: pick("payment_status") ?? pick("status"),
-    method: str(pick("method")) ?? str(pick("payment_type")),
-    totalCents: total != null && Number.isFinite(total) ? total : null,
-    email: str(customer["email"])?.toLowerCase() ?? null,
+    eventId: str(p["id"]), event: str(p["event"]), paymentId: str(pay["id"]), externalReference: str(pay["externalReference"]),
+    valueCents: Number.isFinite(value) ? Math.round(value * 100) : null, status: str(pay["status"]),
   };
 }
 
@@ -155,5 +148,4 @@ export function randomString(len: number, alphabet = ALPHA) {
 export const newOrderNumber = () => `LM-${randomString(6)}`;
 export const newToken = () => randomString(32, "abcdefghijklmnopqrstuvwxyz0123456789");
 
-export function toVegaPhone(digits: string) { return `+55${digits.replace(/\D/g, "")}`; }
 export function maskCpfPublic(cpf: string) { const d = cpf.replace(/\D/g, ""); return d.length === 11 ? `***.${d.slice(3, 6)}.***-**` : "***"; }

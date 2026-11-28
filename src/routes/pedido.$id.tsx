@@ -1,15 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { CheckCircle2, Clock, Copy, MapPin, Store, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Copy, CreditCard, HandCoins, Loader2, MapPin, Store, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { TopBar } from "@/components/ml/TopBar";
 import { BottomNav, SiteFooter } from "@/components/ml/Chrome";
 import { moneyCents } from "@/components/ml/Price";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
-import { catalogQuery, getOrderPublic, settingsQuery, useSettings, waLink, type PublicOrder } from "@/lib/api";
+import { ExitOffer } from "@/components/ml/ExitOffer";
+import { catalogQuery, getOrderPublic, settingsQuery, switchToPayOnDelivery, useSettings, type PublicOrder } from "@/lib/api";
 import { getProduct } from "@/data/products";
-import { mapsUrl, store } from "@/config/store";
+import { getStore, mainStore, storeAddressLine, storeMapsUrl } from "@/config/store";
+import { useWhatsAppLink } from "@/lib/location";
+import { depositFor } from "@/lib/order-rules";
 import { track } from "@/lib/meta-pixel";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +41,7 @@ function OrderPage() {
   const { id } = Route.useParams();
   const { t } = Route.useSearch();
   const [order, setOrder] = useState<PublicOrder | null | undefined>(undefined);
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     if (!t) { setOrder(null); return; }
     let stop = false; let timer: ReturnType<typeof setTimeout>;
@@ -51,7 +55,7 @@ function OrderPage() {
     };
     tick();
     return () => { stop = true; clearTimeout(timer); };
-  }, [id, t]);
+  }, [id, t, refresh]);
 
   // Purchase no Pixel com o mesmo event_id do servidor (a Meta descarta a duplicata).
   useEffect(() => {
@@ -69,7 +73,7 @@ function OrderPage() {
       <main className="mx-auto max-w-2xl space-y-3 p-3 md:py-6">
         {order === undefined && <div className="h-72 animate-pulse rounded-md bg-card" aria-label="Carregando pedido" />}
         {order === null && <div className="rounded-md bg-card p-8 text-center"><p className="text-[17px]">Pedido não encontrado.</p><p className="mt-1 text-sm text-muted-foreground">Use o link completo que apareceu ao finalizar a compra.</p><Link to="/" className="mt-3 inline-block text-link">Voltar à loja</Link></div>}
-        {order && <OrderView o={order} />}
+        {order && t && <OrderView o={order} token={t} onChanged={() => setRefresh((n) => n + 1)} />}
       </main>
       <SiteFooter />
       <BottomNav />
@@ -115,13 +119,34 @@ function PixBox({ o, amount }: { o: PublicOrder; amount: number }) {
   );
 }
 
-function OrderView({ o }: { o: PublicOrder }) {
+function OrderView({ o, token, onChanged }: { o: PublicOrder; token: string; onChanged: () => void }) {
   const s = useSettings();
   const p = getProduct(o.productSlug);
   const a = o.address;
+  const st = getStore(o.storeSlug) ?? mainStore;
   const isCod = o.paymentMethod === "pagar_na_entrega" || o.paymentMethod === "pagar_na_loja";
   const where = o.deliveryMethod === "pickup" ? "na retirada" : "na entrega";
-  const wa = waLink(s.whatsapp_number, `Olá, Lima! Fiz o pedido ${o.orderNumber}: ${o.quantity}x ${o.productName}, total ${moneyCents(o.totalCents)}.`);
+  const wa = useWhatsAppLink(`Olá, Lima! Fiz o pedido ${o.orderNumber}: ${o.quantity}x ${o.productName}${o.color ? ` ${o.color.toLowerCase()}` : ""}, total ${moneyCents(o.totalCents)}.`, o.storeSlug);
+  const deposit = depositFor(o.totalCents, s.deposit_cents);
+  const [switching, setSwitching] = useState(false);
+  const toCod = async () => {
+    setSwitching(true);
+    try {
+      const r = await switchToPayOnDelivery(o.orderNumber, token);
+      if (!r.ok) { toast.error(r.error); return; }
+      toast.success(deposit > 0 ? "Pronto! Agora é só pagar o sinal para reservar." : "Pronto! Você paga quando receber.");
+      onChanged();
+    } catch { toast.error("Não conseguimos trocar agora. Tente de novo."); } finally { setSwitching(false); }
+  };
+  const codBox = o.canSwitchToCod && (
+    <div className="mt-5 rounded-lg border-2 border-primary bg-primary-soft p-4">
+      <p className="flex items-center gap-2 text-[17px] font-bold text-primary"><HandCoins className="h-5 w-5" aria-hidden />Prefere pagar quando receber?</p>
+      <p className="mt-1 text-[14px]">{deposit > 0 ? `Troque para pagar ${where}: ${moneyCents(deposit)} de sinal no Pix agora e o resto quando a moto chegar.` : `Troque para pagar ${where}: você não paga nada agora.`}</p>
+      <button type="button" onClick={toCod} disabled={switching} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary text-[15px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60">
+        {switching && <Loader2 className="h-4 w-4 animate-spin" />}Quero pagar {where}
+      </button>
+    </div>
+  );
 
   return (
     <>
@@ -139,12 +164,15 @@ function OrderView({ o }: { o: PublicOrder }) {
             <h1 className="mt-1 text-[22px] font-normal leading-tight">Pague {moneyCents(o.totalCents)} via Pix para concluir sua compra</h1>
             <Status o={o} />
             <PixBox o={o} amount={o.totalCents} />
+            {codBox}
           </>
-        ) : o.paymentMethod === "cartao_vega" && o.status === "aguardando_pagamento" ? (
+        ) : (o.paymentMethod === "cartao" || o.paymentMethod === "cartao_vega") && o.status === "aguardando_pagamento" ? (
           <>
-            <h1 className="mt-1 text-[22px] font-normal leading-tight">Pagamento com cartão</h1>
+            <h1 className="mt-1 text-[22px] font-normal leading-tight">Pagamento com cartão{o.installmentCount && o.installmentCount > 1 ? ` em ${o.installmentCount}x` : ""}</h1>
             <Status o={o} />
-            <p className="mt-2 text-[14px] text-muted-foreground">O pagamento é feito no checkout seguro da Vega. Assim que for aprovado, a Lima confirma seu pedido.</p>
+            <p className="mt-2 text-[14px] text-muted-foreground">O pagamento é feito na página segura do Asaas. Assim que for aprovado, esta página atualiza sozinha.</p>
+            {o.invoiceUrl && <a href={o.invoiceUrl} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary text-[16px] font-semibold text-primary-foreground hover:bg-primary-hover"><CreditCard className="h-5 w-5" />Pagar com cartão</a>}
+            {codBox}
           </>
         ) : isCod && (o.status === "aguardando_entrega" || o.status === "aguardando_retirada") ? (
           <>
@@ -155,23 +183,23 @@ function OrderView({ o }: { o: PublicOrder }) {
               <p className="mt-1 flex justify-between font-semibold"><span>Falta pagar {where}</span><span>{moneyCents(o.balanceCents)}</span></p>
               {o.codMethod && <p className="text-[13px] text-muted-foreground">Forma escolhida: {o.codMethod.toLowerCase()}</p>}
             </div>
-            <p className="mt-3 text-[14px] text-muted-foreground">{o.deliveryMethod === "pickup" ? "A Lima vai combinar com você o melhor horário para retirar." : "A Lima vai entrar em contato para combinar o dia da entrega."}</p>
+            <p className="mt-3 text-[14px] text-muted-foreground">{o.deliveryMethod === "pickup" ? `A ${st.name} vai combinar com você o melhor horário para retirar.` : `A ${st.name} vai entrar em contato para combinar o dia da entrega.`}</p>
           </>
         ) : (
           <>
             <h1 className="mt-1 text-[22px] font-normal leading-tight">{o.status === "pago" ? `Obrigado, ${o.customerName}! Pagamento confirmado` : o.status === "entregue" ? "Pedido entregue" : "Situação do pedido"}</h1>
             <Status o={o} />
-            {o.status === "pago" && <p className="mt-3 text-[14px] text-muted-foreground">{o.deliveryMethod === "pickup" ? "A Lima vai combinar com você o horário para retirar." : "A Lima vai entrar em contato para combinar a entrega."}</p>}
+            {o.status === "pago" && <p className="mt-3 text-[14px] text-muted-foreground">{o.deliveryMethod === "pickup" ? `A ${st.name} vai combinar com você o horário para retirar.` : `A ${st.name} vai entrar em contato para combinar a entrega.`}</p>}
           </>
         )}
-        {wa && <a href={wa} target="_blank" rel="noreferrer" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary-soft text-[16px] font-semibold text-primary"><WhatsAppIcon />Falar com a Lima no WhatsApp</a>}
+        {wa && <a href={wa} target="_blank" rel="noreferrer" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary-soft text-[16px] font-semibold text-primary"><WhatsAppIcon />Falar com a {st.name} no WhatsApp</a>}
       </Card>
 
       <Card>
         <h2 className="mb-3 text-[18px] font-normal">Resumo</h2>
         <div className="flex gap-3">
           {p && <img src={p.images.white} alt="" width={64} height={64} loading="lazy" className="h-16 w-16 rounded-md border border-line object-contain" />}
-          <div className="min-w-0"><p className="line-clamp-2 text-[15px]">{p?.title ?? o.productName}</p><p className="text-[13px] text-muted-foreground">Quantidade: {o.quantity}</p></div>
+          <div className="min-w-0"><p className="line-clamp-2 text-[15px]">{p?.title ?? o.productName}</p><p className="text-[13px] text-muted-foreground">{o.color ? `Cor: ${o.color} · ` : ""}Quantidade: {o.quantity}</p></div>
         </div>
         <dl className="mt-4 space-y-1.5 text-[15px]">
           <div className="flex justify-between"><dt>Produto</dt><dd>{moneyCents(o.subtotalCents)}</dd></div>
@@ -179,12 +207,14 @@ function OrderView({ o }: { o: PublicOrder }) {
           <div className="flex justify-between border-t border-line pt-2 text-[17px]"><dt>Total</dt><dd>{moneyCents(o.totalCents)}</dd></div>
         </dl>
         <div className="mt-4 border-t border-line pt-3 text-[14px]">
-          <p className="flex items-center gap-1.5 font-semibold">{o.deliveryMethod === "pickup" ? <Store className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}{o.deliveryMethod === "pickup" ? "Retirada na loja" : "Endereço de entrega"}</p>
-          <p className="text-muted-foreground">{o.deliveryMethod === "pickup" ? `${store.address} · ${store.addressReference}` : `${a.street}, ${a.number}${a.complement ? ` — ${a.complement}` : ""} · ${a.district ?? ""} · ${a.city} - ${a.uf}`}</p>
-          {o.deliveryMethod === "pickup" && <a href={mapsUrl} target="_blank" rel="noreferrer" className="text-link">Ver no mapa</a>}
+          <p className="flex items-center gap-1.5 font-semibold">{o.deliveryMethod === "pickup" ? <Store className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}{o.deliveryMethod === "pickup" ? `Retirada na ${st.name}` : "Endereço de entrega"}</p>
+          <p className="text-muted-foreground">{o.deliveryMethod === "pickup" ? `${storeAddressLine(st)}${st.reference ? ` · ${st.reference}` : ""}${st.address ? "" : " · a loja envia o endereço pelo WhatsApp"}` : `${a.street}, ${a.number}${a.complement ? ` — ${a.complement}` : ""} · ${a.district ?? ""} · ${a.city} - ${a.uf}`}</p>
+          {o.deliveryMethod === "pickup" && <a href={storeMapsUrl(st)} target="_blank" rel="noreferrer" className="text-link">Ver no mapa</a>}
           <p className="mt-2 text-[12px] text-muted-foreground">CPF {o.customerCpf}</p>
         </div>
       </Card>
+      <ExitOffer enabled={o.canSwitchToCod} deposit={deposit} balance={o.totalCents - deposit} methods={s.cod_methods}
+        payLabel={o.paymentMethod === "pix" ? "o Pix" : "o cartão"} pickup={o.deliveryMethod === "pickup"} onAccept={toCod} />
     </>
   );
 }

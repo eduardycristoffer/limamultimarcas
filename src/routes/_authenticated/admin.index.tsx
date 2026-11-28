@@ -22,7 +22,7 @@ function Dashboard() {
               <div key={l} className="rounded-lg bg-card p-4 shadow-card"><p className="text-sm text-muted-foreground">{l}</p><p className="text-3xl font-bold">{v}</p></div>
             ))}
           </div>
-          {q.data.unmatched > 0 && <p className="mt-4 rounded-md bg-accent p-3 text-sm text-accent-foreground">{q.data.unmatched} aviso(s) de pagamento da Vega sem pedido correspondente. Confira em Configurações → Vega.</p>}
+          {q.data.unmatched > 0 && <p className="mt-4 rounded-md bg-accent p-3 text-sm text-accent-foreground">{q.data.unmatched} aviso(s) de pagamento do Asaas sem pedido correspondente. Confira em Configurações → Asaas.</p>}
           <h2 className="mb-2 mt-6 text-lg font-semibold">Últimos pedidos</h2>
           <OrderList rows={q.data.latest} />
         </>

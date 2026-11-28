@@ -26,3 +26,6 @@ export function isValidCpf(value: string): boolean {
   }
   return true;
 }
+
+/** "dinheiro, Pix ou cartão (maquininha)": formas de pagamento no meio da frase (Pix continua com maiúscula). */
+export const payMethodsText = (list: string[]) => orList(list.map((m) => (/^pix$/i.test(m) ? "Pix" : m.charAt(0).toLowerCase() + m.slice(1))));

@@ -26,7 +26,7 @@ export function PaymentSheet({ p, children }: { p: LiveProduct; children: React.
           <section className="border-b border-line py-3">
             <h3 className="flex items-center gap-2 font-semibold"><QrCode className="h-5 w-5 text-primary" />À vista</h3>
             <p className="mt-1 text-[22px] font-light">{moneyCents(p.price)}</p>
-            {(s.pix_available || p.checkoutUrl) && <p className="text-sm text-muted-foreground">No Pix, com aprovação na hora{p.checkoutUrl ? ", pelo checkout seguro da Vega" : ""}.</p>}
+            {s.pix_available && <p className="text-sm text-muted-foreground">No Pix, com aprovação na hora.</p>}
           </section>
 
           {codOn && (
@@ -35,14 +35,14 @@ export function PaymentSheet({ p, children }: { p: LiveProduct; children: React.
               {deposit > 0 ? (
                 <p className="mt-1 text-sm">Reserve com <strong>{moneyCents(deposit)} no Pix</strong> e pague o restante, <strong>{moneyCents(p.price - deposit)}</strong>, quando a moto chegar, em {orList(s.cod_methods)}. O sinal é descontado do total.</p>
               ) : <p className="mt-1 text-sm">Você paga quando a moto chegar, em {orList(s.cod_methods)}.</p>}
-              <p className="mt-1 text-xs text-muted-foreground">Para entregas até {s.pay_on_delivery_max_km} km de Montes Claros. Retirando na loja, vale a mesma regra.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Para entregas até {s.pay_on_delivery_max_km} km de uma das lojas do grupo. Retirando na loja, vale a mesma regra.</p>
             </section>
           )}
 
           {plan.length > 0 && (
             <section className="py-3">
               <h3 className="flex items-center gap-2 font-semibold"><CreditCard className="h-5 w-5 text-primary" />Cartão de crédito</h3>
-              <p className="mt-1 text-sm text-muted-foreground">Parcelado com acréscimo. Você conclui no checkout seguro da Vega.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Parcelado com acréscimo. Você paga na página segura do Asaas.</p>
               <table className="mt-2 w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Parcelas</th><th className="py-1 font-normal">Total</th><th className="py-1 text-right font-normal">Acréscimo</th></tr></thead>
                 <tbody>

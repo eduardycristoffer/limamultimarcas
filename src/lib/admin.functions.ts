@@ -67,7 +67,7 @@ export const adminSaveNotes = createServerFn({ method: "POST" }).middleware([req
   });
 
 export const adminListProducts = createServerFn({ method: "GET" }).middleware([requireAdmin]).handler(async ({ context }) => {
-  const { data } = await context.supabase.from("products").select("slug, name, price_cents, stock, active, vega_checkout_url").order("price_cents");
+  const { data } = await context.supabase.from("products").select("slug, name, price_cents, stock, active").order("price_cents");
   return data ?? [];
 });
 
@@ -75,11 +75,10 @@ const httpsUrl = z.string().trim().max(500).refine((v) => { try { return new URL
 export const adminUpdateProduct = createServerFn({ method: "POST" }).middleware([requireAdmin])
   .inputValidator((d: unknown) => z.object({
     slug: z.string().max(60), priceReais: z.number().positive().max(1_000_000), stock: z.number().int().min(0).max(100000), active: z.boolean(),
-    vegaCheckoutUrl: z.union([httpsUrl, z.literal("")]),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("products").update({
-      price_cents: Math.round(data.priceReais * 100), stock: data.stock, active: data.active, vega_checkout_url: data.vegaCheckoutUrl || null,
+      price_cents: Math.round(data.priceReais * 100), stock: data.stock, active: data.active,
     }).eq("slug", data.slug);
     return error ? { ok: false, error: "Não foi possível salvar." } : { ok: true };
   });
@@ -110,26 +109,36 @@ export const adminSaveSettings = createServerFn({ method: "POST" }).middleware([
     return error ? { ok: false, error: "Não foi possível salvar." } : { ok: true };
   });
 
-export const getVegaStatus = createServerFn({ method: "GET" }).middleware([requireAdmin]).handler(async () => {
+export const getAsaasStatus = createServerFn({ method: "GET" }).middleware([requireAdmin]).handler(async () => {
   const srv = await import("./store.server");
   const s = await srv.getSettings();
-  const key = await srv.getSecret("vega_api_key");
-  const secret = await srv.ensureWebhookSecret();
-  return { hasKey: !!key, last4: key ? key.slice(-4) : null, baseUrl: s.vega_base_url, domain: s.vega_domain, siteUrl: s.site_url, webhookUrl: srv.webhookUrl(s.site_url, secret) };
+  const key = await srv.getSecret("asaas_api_key");
+  const token = await srv.ensureAsaasWebhookToken();
+  return {
+    hasKey: !!key, last4: key ? key.slice(-4) : null, env: s.asaas_env === "sandbox" ? "sandbox" as const : "production" as const,
+    siteUrl: s.site_url, webhookUrl: srv.asaasWebhookUrl(s.site_url), webhookToken: token,
+  };
 });
 
-export const saveVegaCredentials = createServerFn({ method: "POST" }).middleware([requireAdmin])
-  .inputValidator((d: unknown) => z.object({
-    apiKey: z.string().trim().min(8).max(500).optional(),
-    baseUrl: z.union([httpsUrl, z.literal("")]),
-    domain: z.string().trim().max(200).regex(/^$|^[a-z0-9.-]+\.[a-z]{2,}$/i, "Informe só o domínio, sem https://"),
-  }).parse(d))
+/** Chave da API do Asaas: somente escrita, nunca volta para o navegador. */
+export const saveAsaasCredentials = createServerFn({ method: "POST" }).middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({ apiKey: z.string().trim().min(20).max(500).optional(), env: z.enum(["sandbox", "production"]) }).parse(d))
   .handler(async ({ data }) => {
     const srv = await import("./store.server");
-    if (data.apiKey) await srv.setSecret("vega_api_key", data.apiKey);
-    const { error } = await srv.db.from("store_settings").update({ vega_base_url: data.baseUrl.replace(/\/+$/, ""), vega_domain: data.domain.toLowerCase() }).eq("id", 1);
+    if (data.apiKey) await srv.setSecret("asaas_api_key", data.apiKey);
+    const { error } = await srv.db.from("store_settings").update({ asaas_env: data.env }).eq("id", 1);
     return error ? { ok: false } : { ok: true };
   });
+
+/** Testa a chave salva no ambiente escolhido. */
+export const testAsaasConnection = createServerFn({ method: "POST" }).middleware([requireAdmin]).handler(async () => {
+  const srv = await import("./store.server");
+  const { testConnection } = await import("./asaas.server");
+  const a = await srv.asaasConfig();
+  if (!a.apiKey) return { ok: false, error: "Cole a chave da API primeiro." };
+  try { await testConnection({ apiKey: a.apiKey, env: a.env, siteUrl: a.siteUrl }); return { ok: true }; }
+  catch (e) { return { ok: false, error: `O Asaas recusou a chave (${(e as Error).message}). Confira se ela é do ambiente ${a.env === "sandbox" ? "de testes (sandbox)" : "de produção"}.` }; }
+});
 
 export const getMetaStatus = createServerFn({ method: "GET" }).middleware([requireAdmin]).handler(async () => {
   const srv = await import("./store.server");
