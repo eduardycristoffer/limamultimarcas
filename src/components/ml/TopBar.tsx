@@ -1,26 +1,32 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight, MapPin, Search, Share2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ChevronRight, MapPin, Search, Share2, Truck, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import logo from "@/assets/logo-lima.png.asset.json";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
-import { storeMapsUrl } from "@/config/store";
-import { placeLabel, useDeliveryLocation, useNearestStore, useWhatsAppLink } from "@/lib/location";
+import { stores } from "@/config/store";
+import { useSettings } from "@/lib/api";
+import { useDeliveryLocation, useWhatsAppLink } from "@/lib/location";
+import { cn } from "@/lib/utils";
 import { openLocationSheet } from "./LocationSheet";
 
-const iconBtn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary-foreground hover:bg-white/10";
-/** Logo horizontal branca (ícone + "LIMA MULTIMARCAS") para o cabeçalho vermelho no computador. */
+const iconBtn = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary-foreground transition-colors hover:bg-white/15";
+/** Logo horizontal branca (ícone + "LIMA MULTIMARCAS"). */
 const WORDMARK = "/brand/lima-logo-branca.png";
+const nav = "whitespace-nowrap text-[13px] text-primary-foreground/85 transition-colors hover:text-primary-foreground";
 
 /**
- * Cabeçalho no padrão do app Mercado Livre, em vermelho Lima.
- * `home`: logo + busca. `page`: voltar + ícones (busca, WhatsApp, compartilhar).
+ * Cabeçalho vermelho da Lima, enxuto: logo, atalhos (no computador), busca e WhatsApp.
+ * Logo abaixo, a faixa com a cidade do cliente e o prazo de entrega.
+ * `page`: no celular ganha o botão de voltar e o de compartilhar.
  */
-export function TopBar({ variant = "home", initialQuery = "", shareTitle }: { variant?: "home" | "page"; initialQuery?: string; shareTitle?: string }) {
+export function TopBar({ variant = "home", initialQuery = "", shareTitle, promise = true }: { variant?: "home" | "page"; initialQuery?: string; shareTitle?: string; promise?: boolean }) {
   const wa = useWhatsAppLink("Olá, Lima! Vim pelo site.");
   const router = useRouter();
   const navigate = useNavigate();
   const [q, setQ] = useState(initialQuery);
+  const [searchOpen, setSearchOpen] = useState(!!initialQuery);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (window.location.hash === "#busca") { setSearchOpen(true); setTimeout(() => inputRef.current?.focus(), 50); } }, []);
 
   async function share() {
     const url = window.location.href;
@@ -29,74 +35,70 @@ export function TopBar({ variant = "home", initialQuery = "", shareTitle }: { va
       else { await navigator.clipboard.writeText(url); toast.success("Link copiado!"); }
     } catch { /* cancelado */ }
   }
-  const search = (
-    <form role="search" className="flex min-w-0 flex-1" onSubmit={(e) => { e.preventDefault(); navigate({ to: "/", search: { q: q.trim() || undefined }, hash: "ofertas" }); }}>
-      <label htmlFor="busca" className="sr-only">Buscar na Lima</label>
-      <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-card px-3 shadow-sm md:h-11 md:rounded-md">
+  const submit = (e: React.FormEvent) => { e.preventDefault(); navigate({ to: "/", search: { q: q.trim() || undefined }, hash: "ofertas" }); };
+  const field = (id: string, autoFocus = false) => (
+    <form role="search" className="flex min-w-0 flex-1" onSubmit={submit}>
+      <label htmlFor={id} className="sr-only">Buscar na Lima</label>
+      <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-white/95 px-3.5 text-foreground">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-        <input id="busca" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na Lima" enterKeyHint="search"
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none" />
+        <input id={id} ref={autoFocus ? inputRef : undefined} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar motos" enterKeyHint="search"
+          className="h-full min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-muted-foreground focus:outline-none md:text-[14px]" />
       </div>
     </form>
   );
 
   return (
     <header className="sticky top-0 z-30 bg-primary text-primary-foreground">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 md:h-16 md:gap-4 md:px-4">
-        {variant === "page" ? (
-          <>
-            <button type="button" aria-label="Voltar" className={`${iconBtn} md:hidden`} onClick={() => (window.history.length > 1 ? router.history.back() : navigate({ to: "/" }))}>
-              <ArrowLeft className="h-6 w-6" />
-            </button>
-            <Link to="/" className="hidden shrink-0 items-center md:flex" aria-label="Lima Multimarcas — início">
-              <img src={WORDMARK} alt="Lima Multimarcas" width={130} height={40} className="h-10 w-auto" />
-            </Link>
-            <div className="hidden min-w-0 flex-1 md:flex">{search}</div>
-            <div className="ml-auto flex items-center md:ml-0">
-              <Link to="/" hash="busca" aria-label="Buscar" className={`${iconBtn} md:hidden`}><Search className="h-6 w-6" /></Link>
-              {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label="Falar no WhatsApp" className={iconBtn}><WhatsAppIcon className="h-6 w-6" /></a>}
-              <button type="button" aria-label="Compartilhar" className={iconBtn} onClick={share}><Share2 className="h-6 w-6" /></button>
-            </div>
-          </>
-        ) : (
-          <>
-            <Link to="/" className="flex shrink-0 items-center gap-2 pl-1" aria-label="Lima Multimarcas — início">
-              <img src={logo.url} alt="" width={36} height={36} className="h-9 w-9 rounded-full bg-white object-contain p-0.5 md:hidden" />
-              <img src={WORDMARK} alt="Lima Multimarcas" width={130} height={40} className="hidden h-10 w-auto md:block" />
-            </Link>
-            <div className="mx-1 flex min-w-0 flex-1">{search}</div>
-            {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label="Falar no WhatsApp" className={iconBtn}><WhatsAppIcon className="h-6 w-6" /></a>}
-          </>
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 md:h-[60px] md:gap-6 md:px-5">
+        {variant === "page" && (
+          <button type="button" aria-label="Voltar" className={cn(iconBtn, "md:hidden")} onClick={() => (window.history.length > 1 ? router.history.back() : navigate({ to: "/" }))}>
+            <ArrowLeft className="h-[22px] w-[22px]" />
+          </button>
         )}
+        <Link to="/" className={cn("flex shrink-0 items-center", variant === "home" && "pl-2 md:pl-0")} aria-label="Lima Multimarcas — início">
+          <img src={WORDMARK} alt="Lima Multimarcas" width={130} height={40} className="h-8 w-auto md:h-9" />
+        </Link>
+        <nav aria-label="Atalhos da loja" className="hidden items-center gap-6 lg:flex">
+          <Link to="/" hash="ofertas" className={nav}>Motos elétricas</Link>
+          <Link to="/" hash="pague-na-entrega" className={nav}>Pague na entrega</Link>
+          <Link to="/" hash="como-comprar" className={nav}>Como comprar</Link>
+          <Link to="/" hash="lojas" className={nav}>Lojas</Link>
+        </nav>
+        <div className="ml-auto hidden w-full max-w-[300px] md:flex">{field("busca-desktop")}</div>
+        <div className="ml-auto flex items-center md:ml-0">
+          <button type="button" aria-label={searchOpen ? "Fechar busca" : "Buscar"} aria-expanded={searchOpen} className={cn(iconBtn, "md:hidden")}
+            onClick={() => { setSearchOpen((o) => !o); setTimeout(() => inputRef.current?.focus(), 50); }}>
+            {searchOpen ? <X className="h-[22px] w-[22px]" /> : <Search className="h-[22px] w-[22px]" />}
+          </button>
+          {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label="Falar no WhatsApp" className={iconBtn}><WhatsAppIcon className="h-[22px] w-[22px]" /></a>}
+          {variant === "page" && <button type="button" aria-label="Compartilhar" className={cn(iconBtn, "md:hidden")} onClick={share}><Share2 className="h-5 w-5" /></button>}
+        </div>
       </div>
+      {searchOpen && <div className="px-3 pb-3 md:hidden">{field("busca", true)}</div>}
+      {promise && <PromiseBar />}
     </header>
   );
 }
 
 /**
- * Faixa "📍 Enviar para Montes Claros - MG ›" logo abaixo do cabeçalho.
- * No computador, como no Mercado Livre, ganha os atalhos do lado direito.
+ * Faixa "Chega em 24 a 48 horas em Montes Claros" com a cidade do cliente (pelo IP ou pelo CEP).
+ * Só promete o prazo onde a entrega existe; mais longe, mostra a retirada nas lojas.
  */
-export function LocationBar() {
+export function PromiseBar() {
   const loc = useDeliveryLocation();
-  const near = useNearestStore();
-  const wa = useWhatsAppLink("Olá, Lima! Vim pelo site.");
-  const link = "whitespace-nowrap opacity-90 hover:opacity-100 hover:underline";
+  const s = useSettings();
+  const eta = s.delivery_estimate_text;
+  const reach = !!loc && (loc.mode === "free" || loc.mode === "paid");
   return (
-    <div className="bg-primary text-[13px] text-primary-foreground md:bg-[oklch(0.52_0.21_28.11)]">
-      <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-3 pb-2.5 md:px-4 md:py-2">
-        <button type="button" onClick={openLocationSheet} className="flex min-w-0 items-center gap-1.5 text-left">
-          <MapPin className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="truncate">{loc ? <>Enviar para <strong className="font-semibold">{loc.street ? `${loc.street} · ` : ""}{placeLabel(loc)}</strong></> : "Informe seu CEP para ver o frete"}</span>
-          <ChevronRight className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
-        </button>
-        <nav aria-label="Atalhos da loja" className="ml-auto hidden items-center gap-5 md:flex">
-          <Link to="/" hash="ofertas" className={link}>Motos elétricas</Link>
-          <Link to="/" hash="como-comprar" className={link}>Como comprar</Link>
-          <a href={storeMapsUrl(near)} target="_blank" rel="noreferrer" className={link}>Loja: {near.name}</a>
-          {wa && <a href={wa} target="_blank" rel="noreferrer" className={link}>Atendimento</a>}
-        </nav>
-      </div>
-    </div>
+    <button type="button" onClick={openLocationSheet}
+      className="flex w-full items-center justify-center gap-2 bg-[oklch(0.52_0.21_28.11)] px-4 py-2 text-[13px] text-primary-foreground transition-colors hover:bg-[oklch(0.49_0.2_28.11)] md:text-[14px]">
+      {reach ? <Truck className="h-4 w-4 shrink-0" aria-hidden /> : <MapPin className="h-4 w-4 shrink-0" aria-hidden />}
+      <span className="min-w-0 truncate">
+        {!loc ? <>Entrega {eta} · <span className="underline underline-offset-2">informe seu CEP</span></>
+          : reach ? <>Chega {eta} em <strong className="font-semibold">{loc.city}</strong><span className="hidden sm:inline">{loc.mode === "free" ? " · frete grátis" : ""}</span></>
+          : <>{loc.city}: entrega a combinar · retire grátis em uma das {stores.length} lojas</>}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
+    </button>
   );
 }

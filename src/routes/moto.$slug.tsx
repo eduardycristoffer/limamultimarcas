@@ -3,7 +3,7 @@ import { ColorPicker, pickColor } from "@/components/ml/ColorPicker";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, CreditCard, ExternalLink, HandCoins, QrCode, ShieldCheck, Star, Store, Truck } from "lucide-react";
 import { TopBar } from "@/components/ml/TopBar";
-import { BottomNav, Full, HotBadge, OfficialStore, SiteFooter } from "@/components/ml/Chrome";
+import { BottomNav, HotBadge, OfficialStore, SiteFooter } from "@/components/ml/Chrome";
 import { MediaGallery } from "@/components/ml/MediaGallery";
 import { PaymentSheet } from "@/components/ml/PaymentSheet";
 import { Price, moneyCents } from "@/components/ml/Price";
@@ -68,9 +68,8 @@ export const Route = createFileRoute("/moto/$slug")({
   ),
 });
 
-const Sep = () => <div className="h-2 bg-background md:hidden" aria-hidden />;
 const Section = ({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) => (
-  <section className={`bg-card px-4 py-5 md:mt-3 md:rounded-md md:px-6 ${className}`}><h2 className="mb-3 text-[20px] font-normal">{title}</h2>{children}</section>
+  <section className={`surface mx-3 mt-3 px-5 py-6 md:mx-0 md:mt-4 md:rounded-[28px] md:px-8 md:py-8 ${className}`}><h2 className="headline mb-4 text-[24px] md:text-[30px]">{title}</h2>{children}</section>
 );
 
 function ProductPage() {
@@ -89,36 +88,34 @@ function ProductPage() {
   return (
     <div className="min-h-screen bg-background">
       <TopBar variant="page" shareTitle={p.title} />
-      <nav aria-label="Você está em" className="mx-auto hidden max-w-6xl px-4 py-3 text-[13px] text-muted-foreground md:block">
-        <Link to="/" className="text-link">Início</Link> › <Link to="/" hash="ofertas" className="text-link">{p.category}</Link> › {p.name}
+      <nav aria-label="Você está em" className="mx-auto hidden max-w-6xl px-5 pt-5 text-[13px] text-muted-foreground md:block">
+        <Link to="/" className="hover:text-foreground hover:underline">Início</Link> › <Link to="/" hash="ofertas" className="hover:text-foreground hover:underline">{p.category}</Link> › <span className="text-foreground">{p.name}</span>
       </nav>
-      <main className="mx-auto max-w-6xl md:px-4">
+      <main className="mx-auto max-w-6xl md:px-5">
         {/* Tablet: foto em cima e compra embaixo. Duas colunas só a partir de 1024 px. */}
-        <div className="bg-card md:rounded-md md:p-6 lg:grid lg:grid-cols-[1fr_380px] lg:gap-8">
+        <div className="bg-card md:mt-3 md:rounded-[28px] md:p-8 md:shadow-[var(--shadow-card)] lg:grid lg:grid-cols-[1fr_400px] lg:gap-12">
           <div className="min-w-0 md:mx-auto md:max-w-xl lg:max-w-none"><MediaGallery p={p} color={color} /></div>
           <BuyColumn p={p} color={color} onColor={setColor} />
         </div>
 
-        <Sep />
         {others.length > 0 && (
-          <section className="bg-card py-5 md:mt-3 md:rounded-md">
-            <h2 className="mb-3 px-4 text-[20px] font-normal md:px-6">Outras ofertas da Lima</h2>
-            <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:px-6">{others.map((o) => <ProductTile key={o.slug} p={o} rail />)}</div>
+          <section className="mt-8 md:mt-10">
+            <h2 className="headline mb-4 px-4 text-[24px] md:px-0 md:text-[30px]">Outras motos da Lima</h2>
+            <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-4 pb-3 md:gap-4 md:px-0">{others.map((o) => <ProductTile key={o.slug} p={o} rail />)}</div>
           </section>
         )}
 
-        <Sep />
         <Section title="Detalhes do produto">
-          <ul className="space-y-3">{p.highlights.map((h) => <li key={h} className="flex gap-2 text-[15px]"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" aria-hidden />{h}</li>)}</ul>
-          <p className="mt-4 text-[15px] uppercase">{p.title}</p>
+          <ul className="grid gap-3 sm:grid-cols-2">{p.highlights.map((h) => <li key={h} className="flex gap-2.5 text-[15px]"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />{h}</li>)}</ul>
+          
           <Accordion type="single" collapsible className="mt-1">
             <AccordionItem value="c" className="border-0">
-              <AccordionTrigger className="py-3 text-[15px] font-normal text-link hover:no-underline">Ver características</AccordionTrigger>
+              <AccordionTrigger className="py-3 text-[15px] font-medium text-link hover:no-underline">Ver ficha técnica</AccordionTrigger>
               <AccordionContent>
-                <table className="w-full overflow-hidden rounded-md text-sm">
+                <table className="w-full overflow-hidden rounded-2xl text-sm">
                   <tbody>
                     {[{ label: "Modelo", value: p.name }, ...p.specs, { label: "Cor", value: p.color }, { label: "Condição", value: p.condition }].map((r, i) => (
-                      <tr key={r.label} className={i % 2 ? "bg-card" : "bg-surface"}><th scope="row" className="w-1/2 p-3 text-left font-semibold">{r.label}</th><td className="p-3">{r.value}</td></tr>
+                      <tr key={r.label} className={i % 2 ? "bg-card" : "bg-surface"}><th scope="row" className="w-1/2 px-4 py-3 text-left font-medium">{r.label}</th><td className="px-4 py-3 text-muted-foreground">{r.value}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -129,27 +126,23 @@ function ProductPage() {
 
         {p.reviews && (
           <>
-            <Sep />
-            <Reviews r={p.reviews} name={p.name} />
+                <Reviews r={p.reviews} name={p.name} />
           </>
         )}
 
-        <Sep />
         <HowToBuy p={p} />
 
-        <Sep />
         <Section title="Perguntas frequentes">
           <Faqs p={p} />
         </Section>
 
-        <Sep />
-        <section className="bg-card px-4 py-5 md:mt-3 md:rounded-md md:px-6">
+        <section className="surface mx-3 mt-3 px-5 py-6 md:mx-0 md:mt-4 md:rounded-[28px] md:px-8">
           <div className="flex items-center gap-3">
-            <img src={logo.url} alt="" width={56} height={56} loading="lazy" className="h-14 w-14 rounded-full border border-border object-contain p-1" />
-            <div><p className="text-[18px]">{store.name}</p><OfficialStore className="text-muted-foreground" /></div>
+            <img src={logo.url} alt="" width={56} height={56} loading="lazy" className="h-14 w-14 rounded-full bg-surface object-contain p-1" />
+            <div><p className="text-[18px] font-semibold tracking-tight">{store.name}</p><OfficialStore className="text-muted-foreground" /></div>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">Loja mais perto de você: <strong className="font-semibold text-foreground">{near.name}</strong> · {storeAddressLine(near)}{near.reference ? ` · ${near.reference}` : ""}</p>
-          <a href={storeMapsUrl(near)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center text-sm text-link">Como chegar na loja<ChevronRight className="h-4 w-4" /></a>
+          <a href={storeMapsUrl(near)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center text-sm text-link hover:underline">Como chegar na loja<ChevronRight className="h-4 w-4" /></a>
         </section>
       </main>
       <SiteFooter />
@@ -171,113 +164,92 @@ function BuyColumn({ p, color, onColor }: { p: LiveProduct; color: ProductColor 
   const colorName = color?.name ?? p.color;
   const wa = useWhatsAppLink(`Olá, Lima! Tenho interesse na ${p.name} ${colorName.toLowerCase()} (${money(p.price)}).`);
   const buy = (pay?: "cod") => { setBuyIntent({ slug: p.slug, quantity: qty, color: color?.name, pay }); navigate({ to: "/checkout" }); };
+  const reach = !!loc && (loc.mode === "free" || loc.mode === "paid");
+  const change = (label: string) => <button type="button" onClick={openLocationSheet} className="text-[14px] text-link hover:underline">{label}</button>;
 
   return (
-    <div className="px-4 pt-4 md:px-0 md:pt-6 lg:pt-0">
-      <p className="text-[13px] text-muted-foreground">{p.condition}  |  Lojas em MG, GO e BA</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <HotBadge>{p.badge}</HotBadge>
-        <Link to="/" hash="ofertas" className="text-[13px] text-link">{p.category}</Link>
-      </div>
-      <h1 className="mt-2 text-[18px] font-normal leading-snug md:text-[22px]">{p.title}</h1>
+    <div className="px-5 pb-6 pt-5 md:px-0 md:pt-8 lg:pt-2">
+      <HotBadge>{p.badge}</HotBadge>
+      <h1 className="headline mt-1 text-[30px] md:text-[40px]">{p.name}</h1>
+      <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{p.title}</p>
       {p.reviews && (
-        <a href="#opinioes" className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-link">
-          <span className="text-foreground">{p.reviews.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span>
+        <a href="#opinioes" className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
+          <span className="font-medium text-foreground">{p.reviews.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span>
           <Stars value={p.reviews.rating} />
           <span>({p.reviews.total}) no {p.reviews.source}</span>
         </a>
       )}
 
-      <div className="mt-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Price cents={p.price} size="xl" />
-          <span className="rounded-[3px] bg-success px-1.5 py-1 text-[12px] font-bold uppercase leading-none text-success-foreground">À vista</span>
-        </div>
-        {max && max.n > 1 && <p className="mt-2 text-[16px]">ou {max.n}x {moneyCents(max.perCents)} <span className="text-[13px] text-muted-foreground">com acréscimo</span></p>}
+      <div className="mt-6">
+        <p className="flex flex-wrap items-baseline gap-x-2"><Price cents={p.price} size="xl" /><span className="text-[15px] text-muted-foreground">à vista</span></p>
+        {max && max.n > 1 && <p className="mt-2 text-[16px]">ou {max.n}x de {moneyCents(max.perCents)}</p>}
         <PaymentSheet p={p}>
-          <button type="button" className="mt-2 flex items-center gap-2 text-[15px] text-link">
-            Meios de pagamento
-            <span className="flex -space-x-1" aria-hidden>
-              {[QrCode, ...(plan.length ? [CreditCard] : []), ...(codOn ? [HandCoins] : [])].map((I, i) => (
-                <span key={i} className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card"><I className="h-3.5 w-3.5 text-foreground" /></span>
-              ))}
-            </span>
-          </button>
+          <button type="button" className="mt-2 inline-flex items-center text-[15px] text-link hover:underline">Ver meios de pagamento<ChevronRight className="h-4 w-4" aria-hidden /></button>
         </PaymentSheet>
       </div>
 
       {codOn && (
-        <div className="mt-4 rounded-lg border-2 border-primary bg-primary-soft p-4">
-          <p className="flex items-center gap-2 text-[18px] font-bold leading-tight text-primary"><HandCoins className="h-6 w-6 shrink-0" aria-hidden />Pague na entrega</p>
-          <p className="mt-1.5 text-[14px] leading-snug">
+        <div className="mt-5 rounded-2xl bg-primary-soft p-4">
+          <p className="flex items-center gap-2 text-[17px] font-semibold tracking-tight text-primary"><HandCoins className="h-5 w-5 shrink-0" aria-hidden />Pague na entrega</p>
+          <p className="mt-1 text-[14px] leading-snug">
             {deposit > 0
-              ? <>Reserve com <strong>{moneyCents(deposit)} no Pix</strong> e pague os outros <strong>{moneyCents(p.price - deposit)}</strong> quando a moto chegar, em {payMethodsText(s.cod_methods)}.</>
+              ? <>Reserve com <strong className="font-semibold">{moneyCents(deposit)} no Pix</strong> e pague os outros <strong className="font-semibold">{moneyCents(p.price - deposit)}</strong> quando a moto chegar, em {payMethodsText(s.cod_methods)}.</>
               : <>Você só paga quando a moto chegar, em {payMethodsText(s.cod_methods)}.</>}
           </p>
-          <PaymentSheet p={p}><button type="button" className="mt-1.5 inline-flex items-center text-[14px] text-link">Ver como funciona<ChevronRight className="h-4 w-4" aria-hidden /></button></PaymentSheet>
         </div>
       )}
 
-      {p.colors && p.colors.length > 1 ? <ColorPicker p={p} value={color} onChange={onColor} className="mt-4" />
-        : <p className="mt-4 text-[15px]">Cor: <strong className="font-semibold">{p.color}</strong></p>}
+      {p.colors && p.colors.length > 1 ? <ColorPicker p={p} value={color} onChange={onColor} className="mt-6" />
+        : <p className="mt-6 text-[15px] font-semibold">Cor <span className="font-normal text-muted-foreground">— {p.color}</span></p>}
 
-      <div className="mt-4 space-y-1 text-[15px]">
-        {!loc ? (
-          <>
-            <p><span className="font-semibold text-success-strong">Frete grátis</span> até {s.free_shipping_radius_km} km da loja mais perto <Full /></p>
-            <button type="button" onClick={openLocationSheet} className="text-link">Calcular frete pelo CEP</button>
-          </>
-        ) : loc.mode === "free" ? (
-          <>
-            <p><span className="font-semibold text-success-strong">Chegará grátis</span> {s.delivery_estimate_text} <Full /></p>
-            <p className="text-[14px] text-muted-foreground">{loc.source === "cep" && loc.street ? `${loc.street}, ` : ""}{placeLabel(loc)}{loc.source === "ip" ? " (aproximado)" : ""}</p>
-            <button type="button" onClick={openLocationSheet} className="text-link">{loc.source === "ip" ? "Confirmar pelo CEP" : "Alterar endereço"}</button>
-          </>
-        ) : loc.mode === "paid" ? (
-          <>
-            <p>Frete para {placeLabel(loc)}: <strong>{moneyCents(Math.max(0, Math.round(((loc.distanceKm ?? 0) - s.free_shipping_radius_km) * (s.extra_km_price_cents ?? 0))))}</strong></p>
-            <button type="button" onClick={openLocationSheet} className="text-link">Alterar endereço</button>
-          </>
-        ) : (
-          <>
-            <p>Entrega a combinar com a loja</p>
-            <p className="text-[14px] text-muted-foreground">{placeLabel(loc)}{loc.source === "ip" ? " (aproximado)" : ""}</p>
-            <button type="button" onClick={openLocationSheet} className="text-link">Ver formas de entrega</button>
-          </>
-        )}
-        <p className="flex items-center gap-1.5 pt-1 text-[14px]"><Store className="h-4 w-4 shrink-0 text-success-strong" aria-hidden /><span><span className="font-semibold text-success-strong">Retire grátis</span> na {near.name} ({near.city} - {near.uf})</span></p>
+      <div className="mt-6 divide-y divide-black/5 rounded-2xl border border-black/10">
+        <div className="flex gap-3 p-4">
+          <Truck className="mt-0.5 h-5 w-5 shrink-0 text-foreground/70" strokeWidth={1.75} aria-hidden />
+          <div className="min-w-0 text-[15px]">
+            {!loc ? (<><p className="font-semibold">Entrega {s.delivery_estimate_text}</p><p className="text-[14px] text-muted-foreground">Frete grátis até {s.free_shipping_radius_km} km da loja mais perto.</p>{change("Calcular pelo CEP")}</>)
+              : reach ? (<>
+                <p className="font-semibold">Chega {s.delivery_estimate_text} em {loc.city}</p>
+                <p className="text-[14px] text-muted-foreground">
+                  {loc.mode === "free" ? <span className="font-semibold text-success-strong">Frete grátis</span> : <>Frete: {moneyCents(Math.max(0, Math.round(((loc.distanceKm ?? 0) - s.free_shipping_radius_km) * (s.extra_km_price_cents ?? 0))))}</>}
+                  {" · "}{loc.source === "cep" && loc.street ? `${loc.street}, ` : ""}{placeLabel(loc)}{loc.source === "ip" ? " (aproximado)" : ""}
+                </p>
+                {change(loc.source === "ip" ? "Confirmar pelo CEP" : "Alterar endereço")}
+              </>)
+              : (<><p className="font-semibold">Entrega a combinar com a loja</p><p className="text-[14px] text-muted-foreground">{placeLabel(loc)}{loc.source === "ip" ? " (aproximado)" : ""}</p>{change("Ver formas de entrega")}</>)}
+          </div>
+        </div>
+        <div className="flex gap-3 p-4">
+          <Store className="mt-0.5 h-5 w-5 shrink-0 text-foreground/70" strokeWidth={1.75} aria-hidden />
+          <div className="text-[15px]"><p className="font-semibold">Retire grátis na loja</p><p className="text-[14px] text-muted-foreground">{near.name} · {near.city} - {near.uf}</p></div>
+        </div>
       </div>
 
-      <p className="mt-5 text-[15px] font-semibold">{p.stock > 0 ? "Estoque disponível" : "Sem estoque no momento"}</p>
-      {p.stock > 0 && p.stock <= 3 && <p className="text-[13px] font-semibold text-primary">Últimas unidades</p>}
+      <p className="mt-6 text-[15px] font-semibold">{p.stock > 0 ? "Em estoque" : "Sem estoque no momento"}{p.stock > 0 && p.stock <= 3 && <span className="ml-2 text-[13px] text-primary">Últimas unidades</span>}</p>
       {p.stock > 0 && (
-        <label className="relative mt-3 flex h-14 items-center rounded-md bg-surface px-4 text-[15px]">
-          <span>Quantidade: <strong className="font-semibold">{qty}</strong> <span className="text-muted-foreground">({p.stock > 1 ? `+${p.stock} disponíveis` : "1 disponível"})</span></span>
-          <ChevronDown className="ml-auto h-5 w-5 text-link" aria-hidden />
+        <label className="relative mt-3 flex h-12 items-center rounded-full bg-surface px-5 text-[15px]">
+          <span>Quantidade: <strong className="font-semibold">{qty}</strong> <span className="text-muted-foreground">({p.stock > 1 ? `${p.stock} disponíveis` : "1 disponível"})</span></span>
+          <ChevronDown className="ml-auto h-5 w-5 text-muted-foreground" aria-hidden />
           <select aria-label="Quantidade" value={qty} onChange={(e) => setQty(Number(e.target.value))} className="absolute inset-0 cursor-pointer opacity-0">
             {Array.from({ length: Math.min(p.stock, 10) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1} {i ? "unidades" : "unidade"}</option>)}
           </select>
         </label>
       )}
 
-      <div className="mt-4 space-y-2">
-        <button type="button" onClick={() => buy()} disabled={p.stock < 1} className="h-12 w-full rounded-md bg-primary text-[16px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50">Comprar agora</button>
+      <div className="mt-4 space-y-2.5">
+        <button type="button" onClick={() => buy()} disabled={p.stock < 1} className="h-12 w-full rounded-full bg-primary text-[16px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">Comprar agora</button>
         {codOn && p.stock > 0 && (
-          <button type="button" onClick={() => buy("cod")} className="flex h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-primary bg-card text-[16px] font-semibold text-primary hover:bg-primary-soft">
+          <button type="button" onClick={() => buy("cod")} className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-primary bg-card text-[16px] font-semibold text-primary transition-colors hover:bg-primary-soft">
             <HandCoins className="h-5 w-5" aria-hidden />Comprar e pagar na entrega
           </button>
         )}
-        {wa && <a href={wa} target="_blank" rel="noreferrer" className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary-soft text-[16px] font-semibold text-primary"><WhatsAppIcon />Tirar dúvidas no WhatsApp</a>}
+        {wa && <a href={wa} target="_blank" rel="noreferrer" className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-surface text-[15px] font-semibold text-foreground transition-colors hover:bg-black/[0.06]"><WhatsAppIcon />Tirar dúvidas no WhatsApp</a>}
       </div>
 
-      <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
-        <img src={logo.url} alt="" width={48} height={48} loading="lazy" className="h-12 w-12 rounded-full border border-border object-contain p-1" />
-        <div className="text-[15px]"><OfficialStore /><p className="text-[13px] text-muted-foreground">Loja mais perto: {near.name}</p></div>
-      </div>
-      <ul className="mt-4 space-y-3 pb-5 text-[14px] text-muted-foreground">
-        {(s.pix_available || s.card_enabled) && <li className="flex gap-3"><ShieldCheck className="h-5 w-5 shrink-0" aria-hidden /><span><span className="text-link">Compra segura.</span> Pix e cartão processados pelo Asaas, em nome da loja.</span></li>}
-        {codOn && <li className="flex gap-3"><HandCoins className="h-5 w-5 shrink-0" aria-hidden /><span><span className="text-link">Pague na entrega.</span> {deposit > 0 ? `Só ${moneyCents(deposit)} de sinal agora, o resto quando receber.` : "Você só paga quando receber."}</span></li>}
-        <li className="flex gap-3"><Truck className="h-5 w-5 shrink-0" aria-hidden /><span><span className="text-link">Entrega.</span> Frete grátis até {s.free_shipping_radius_km} km de Montes Claros.</span></li>
+      <ul className="mt-6 space-y-3 border-t border-black/5 pt-5 text-[14px] text-muted-foreground">
+        <li className="flex gap-3"><Store className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><OfficialStore /> · loja mais perto: {near.name}</span></li>
+        {(s.pix_available || s.card_enabled) && <li className="flex gap-3"><ShieldCheck className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><span className="font-medium text-foreground">Compra segura.</span> Pix e cartão processados pelo Asaas, em nome da loja.</span></li>}
+        {codOn && <li className="flex gap-3"><HandCoins className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><span className="font-medium text-foreground">Pague na entrega.</span> {deposit > 0 ? `Só ${moneyCents(deposit)} de sinal agora, o resto quando receber.` : "Você só paga quando receber."}</span></li>}
+        <li className="flex gap-3"><Truck className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><span className="font-medium text-foreground">Entrega {s.delivery_estimate_text}.</span> Frete grátis até {s.free_shipping_radius_km} km de uma das lojas do grupo.</span></li>
       </ul>
     </div>
   );
@@ -289,13 +261,13 @@ function HowToBuy({ p }: { p: LiveProduct }) {
   const codOn = s.cod_enabled && (deposit === 0 || s.deposit_available);
   const plan = cardPlan(p, s);
   const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
-    <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-primary-foreground">{n}</span><span className="text-[15px]">{children}</span></li>
+    <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-semibold text-primary">{n}</span><span className="text-[15px]">{children}</span></li>
   );
   return (
     <Section title="Como funciona a compra">
-      <div className="space-y-5">
+      <div className="grid gap-3 md:grid-cols-2">
         {codOn && (
-          <div>
+          <div className="rounded-2xl bg-surface p-5 md:row-span-2">
             <h3 className="mb-2 flex items-center gap-2 font-semibold"><HandCoins className="h-5 w-5 text-primary" />Pague na entrega</h3>
             <ol className="space-y-2">
               <Step n={1}>Toque em <strong>Comprar e pagar na entrega</strong> e informe seu CEP.</Step>
@@ -307,15 +279,15 @@ function HowToBuy({ p }: { p: LiveProduct }) {
           </div>
         )}
         {s.pix_available && (
-          <div>
+          <div className="rounded-2xl bg-surface p-5">
             <h3 className="mb-2 flex items-center gap-2 font-semibold"><QrCode className="h-5 w-5 text-primary" />Pix à vista</h3>
             <p className="text-[15px]">Pague {moneyCents(p.price)} pelo QR Code ou copia-e-cola. A aprovação é na hora e a página do pedido atualiza sozinha.</p>
           </div>
         )}
         {plan.length > 0 && (
-          <div>
+          <div className="rounded-2xl bg-surface p-5">
             <h3 className="mb-2 flex items-center gap-2 font-semibold"><CreditCard className="h-5 w-5 text-primary" />Cartão em até {plan[plan.length - 1]!.n}x</h3>
-            <p className="text-[15px]">Você escolhe as parcelas aqui e paga na página segura do Asaas. Parcelado tem acréscimo: veja a tabela em <em>Meios de pagamento</em>.</p>
+            <p className="text-[15px]">Você escolhe as parcelas aqui e paga com o cartão na página segura do Asaas.</p>
           </div>
         )}
       </div>
@@ -330,8 +302,8 @@ function Stars({ value, size = "h-3.5 w-3.5" }: { value: number; size?: string }
         const fill = Math.max(0, Math.min(1, value - (i - 1)));
         return (
           <span key={i} className={`relative ${size}`} aria-hidden>
-            <Star className={`absolute inset-0 ${size} text-link/30`} />
-            <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}><Star className={`${size} fill-link text-link`} /></span>
+            <Star className={`absolute inset-0 ${size} text-hot/30`} />
+            <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}><Star className={`${size} fill-hot text-hot`} /></span>
           </span>
         );
       })}
@@ -342,17 +314,17 @@ function Stars({ value, size = "h-3.5 w-3.5" }: { value: number; size?: string }
 /** "Opiniões do produto" no formato do Mercado Livre, deixando claro que vêm do ML e não da Lima. */
 function Reviews({ r, name }: { r: MarketplaceReviews; name: string }) {
   return (
-    <section id="opinioes" className="scroll-mt-20 bg-card px-4 py-5 md:mt-3 md:rounded-md md:px-6">
-      <h2 className="text-[20px] font-normal">Opiniões do produto</h2>
+    <section id="opinioes" className="surface mx-3 mt-3 scroll-mt-28 px-5 py-6 md:mx-0 md:mt-4 md:rounded-[28px] md:px-8 md:py-8">
+      <h2 className="headline text-[24px] md:text-[30px]">Opiniões do produto</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">
         Opiniões de compradores da {name} no {r.source}, de várias lojas. Não são avaliações da Lima. Nota conferida em {r.checkedAt}.
       </p>
       <div className="mt-4 grid gap-6 md:grid-cols-[220px_1fr]">
         <div>
-          <p className="text-[48px] font-light leading-none text-link">{r.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</p>
+          <p className="headline text-[56px] leading-none">{r.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</p>
           <div className="mt-2"><Stars value={r.rating} size="h-5 w-5" /></div>
           <p className="mt-1 text-[13px] text-muted-foreground">{r.total} avaliações no {r.source}</p>
-          <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-[14px] text-link">
+          <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-[14px] text-link hover:underline">
             Ver todas no {r.source}<ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </a>
         </div>
@@ -375,15 +347,15 @@ function Faqs({ p }: { p: LiveProduct }) {
   const near = useNearestStore();
   const deposit = depositFor(p.price, s.deposit_cents);
   const items = [
-    { q: "Entregam na minha cidade?", a: `Entregamos com frete grátis até ${s.free_shipping_radius_km} km de qualquer loja do grupo (MG, GO e BA). Mais longe, o frete é combinado com a loja. Informe seu CEP para conferir.` },
+    { q: "Entregam na minha cidade?", a: `Entregamos ${s.delivery_estimate_text}, com frete grátis até ${s.free_shipping_radius_km} km de qualquer loja do grupo (MG, GO e BA). Mais longe, o frete é combinado com a loja. Informe seu CEP para conferir.` },
     { q: "Como funciona o pague na entrega?", a: deposit > 0 ? `Você paga ${moneyCents(deposit)} de sinal no Pix para reservar e o restante quando a moto chegar. O sinal é descontado do total.` : "Você paga quando a moto chegar." },
     { q: "Posso retirar na loja?", a: `Sim, sem custo, em qualquer loja do grupo. A mais perto de você é a ${near.name}, em ${storeAddressLine(near)}.` },
-    { q: "O preço anunciado é à vista?", a: `Sim. ${moneyCents(p.price)} é o valor à vista. No cartão parcelado há acréscimo, mostrado em Meios de pagamento.` },
+    { q: "O preço anunciado é à vista?", a: `Sim. ${moneyCents(p.price)} é o valor à vista. No cartão, você parcela em até ${s.installments_max}x.` },
   ];
   return (
     <Accordion type="single" collapsible>
       {items.map((f) => (
-        <AccordionItem key={f.q} value={f.q}><AccordionTrigger className="text-left text-[15px] font-normal">{f.q}</AccordionTrigger><AccordionContent className="text-[15px] text-muted-foreground">{f.a}</AccordionContent></AccordionItem>
+        <AccordionItem key={f.q} value={f.q} className="border-black/5"><AccordionTrigger className="text-left text-[16px] font-medium hover:no-underline">{f.q}</AccordionTrigger><AccordionContent className="text-[15px] text-muted-foreground">{f.a}</AccordionContent></AccordionItem>
       ))}
     </Accordion>
   );

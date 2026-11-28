@@ -70,7 +70,8 @@
   --color-surface: var(--surface);
   --color-line: var(--line);
   --color-primary-soft: var(--primary-soft);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
   --shadow-card: var(--shadow-card);
   --shadow-card-hover: var(--shadow-card-hover);
   --color-chart-1: var(--chart-1);
@@ -88,9 +89,9 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* Paleta no padrão do app do Mercado Livre, com o vermelho Lima (#E3000F) no lugar do amarelo. */
+/* Cores da Lima (vermelho #E3000F). Formas, tipografia e espaçamento no estilo Apple: cantos grandes, botões em pílula, sombras leves. */
 :root {
-  --radius: 0.375rem;
+  --radius: 1rem;
   --background: oklch(0.9459 0 0); /* #EDEDED */
   --foreground: oklch(0.22 0 0); /* ~rgba(0,0,0,.9) */
   --card: oklch(1 0 0);
@@ -125,8 +126,8 @@
   --hot-foreground: oklch(1 0 0);
   --gradient-hero: linear-gradient(115deg, oklch(0.16 0.005 285) 0%, oklch(0.16 0.005 285) 40%, oklch(0.32 0.13 27) 100%);
   --gradient-overlay: linear-gradient(90deg, oklch(0 0 0 / 0.72) 0%, oklch(0 0 0 / 0.35) 50%, transparent 80%);
-  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.08), 0 4px 12px oklch(0 0 0 / 0.04);
-  --shadow-card-hover: 0 8px 24px oklch(0 0 0 / 0.14);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.04), 0 6px 20px oklch(0 0 0 / 0.05);
+  --shadow-card-hover: 0 2px 4px oklch(0 0 0 / 0.04), 0 14px 36px oklch(0 0 0 / 0.1);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -158,8 +159,13 @@
 @utility focus-ring { &:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; } }
 @utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 @utility pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+/* Cartão branco com cantos grandes e sombra quase imperceptível. */
+@utility surface { background-color: var(--color-card); border-radius: 1.5rem; box-shadow: var(--shadow-card); }
+/* Títulos grandes, justos, como nas páginas da Apple. */
+@utility headline { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.025em; line-height: 1.08; }
 @layer base {
   html { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
-  body { font-size: 15px; line-height: 1.35; -webkit-font-smoothing: antialiased; }
+  body { font-size: 15px; line-height: 1.4; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
   a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [role="radio"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }

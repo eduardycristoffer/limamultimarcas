@@ -69,7 +69,7 @@ function OrderPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <TopBar variant="page" />
+      <TopBar variant="page" promise={false} />
       <main className="mx-auto max-w-2xl space-y-3 p-3 md:py-6">
         {order === undefined && <div className="h-72 animate-pulse rounded-md bg-card" aria-label="Carregando pedido" />}
         {order === null && <div className="rounded-md bg-card p-8 text-center"><p className="text-[17px]">Pedido não encontrado.</p><p className="mt-1 text-sm text-muted-foreground">Use o link completo que apareceu ao finalizar a compra.</p><Link to="/" className="mt-3 inline-block text-link">Voltar à loja</Link></div>}

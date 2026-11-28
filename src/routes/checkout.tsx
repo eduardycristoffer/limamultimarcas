@@ -1,11 +1,10 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, CreditCard, HandCoins, Loader2, Lock, MapPin, QrCode, Store } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, CreditCard, HandCoins, Loader2, Lock, MapPin, QrCode, ShieldCheck, Store, Truck } from "lucide-react";
 import { toast } from "sonner";
-import { Full } from "@/components/ml/Chrome";
 import { ExitOffer } from "@/components/ml/ExitOffer";
 import { pickColor } from "@/components/ml/ColorPicker";
 import { moneyCents } from "@/components/ml/Price";
@@ -62,35 +61,35 @@ function Checkout() {
     const b = getBuyIntent(); const p = b && products.find((x) => x.slug === b.slug);
     setIntent(p && p.stock > 0 ? { p, qty: Math.min(Math.max(1, b!.quantity), p.stock), color: pickColor(p, b!.color)?.name ?? null, cod: b!.pay === "cod" } : null);
   }, [products]);
-  if (intent === undefined) return <Shell title="Finalizar compra" onBack={null}><div className="m-3 h-64 animate-pulse rounded-md bg-card" /></Shell>;
+  if (intent === undefined) return <Shell><div className="surface mx-4 mt-6 h-72 animate-pulse" /></Shell>;
   if (intent === null) return (
-    <Shell title="Finalizar compra" onBack={null}><div className="m-3 rounded-md bg-card p-8 text-center">
-      <p className="text-[17px]">Você ainda não escolheu uma moto.</p>
-      <Link to="/" className="mt-4 inline-flex h-12 items-center rounded-md bg-primary px-6 font-semibold text-primary-foreground">Ver as motos</Link>
+    <Shell><div className="surface mx-4 mt-6 p-10 text-center">
+      <p className="headline text-[24px]">Você ainda não escolheu uma moto.</p>
+      <Link to="/" className="mt-5 inline-flex h-12 items-center rounded-full bg-primary px-7 font-semibold text-primary-foreground">Ver as motos</Link>
     </div></Shell>
   );
   return <CheckoutFlow p={intent.p} qty={intent.qty} color={intent.color} preferCod={intent.cod} />;
 }
 
-function Shell({ title, onBack, children, bottom }: { title: string; onBack: (() => void) | null; children: React.ReactNode; bottom?: React.ReactNode }) {
+/** Cabeçalho enxuto do checkout: voltar, logo e o selo de compra segura. */
+function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   return (
-    <div className="min-h-screen bg-background pb-28 md:pb-10">
+    <div className="min-h-screen bg-background pb-16">
       <header className="sticky top-0 z-30 bg-primary text-primary-foreground">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-2">
-          <button type="button" aria-label="Voltar" onClick={onBack ?? (() => router.history.back())} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"><ArrowLeft className="h-6 w-6" /></button>
-          <h1 className="text-[17px] font-semibold">{title}</h1>
-          <span className="ml-auto flex items-center gap-1 pr-2 text-[12px] opacity-95"><Lock className="h-4 w-4" />Compra segura</span>
+        <div className="mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-2 md:h-[60px] md:px-5">
+          <button type="button" aria-label="Voltar" onClick={() => router.history.back()} className="flex h-10 w-10 items-center justify-center justify-self-start rounded-full hover:bg-white/15"><ArrowLeft className="h-[22px] w-[22px]" /></button>
+          <Link to="/" aria-label="Lima Multimarcas — início"><img src="/brand/lima-logo-branca.png" alt="Lima Multimarcas" width={130} height={40} className="h-8 w-auto md:h-9" /></Link>
+          <span className="flex items-center gap-1.5 justify-self-end pr-2 text-[12px] font-medium md:text-[13px]"><Lock className="h-4 w-4" aria-hidden />Compra segura</span>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl">{children}</main>
-      {bottom}
+      <main className="mx-auto max-w-6xl">{children}</main>
     </div>
   );
 }
 
-const input = "h-12 w-full rounded-md border border-input bg-card px-3 text-[16px] focus:border-link focus:outline-none focus:ring-1 focus:ring-link";
-const STEPS = ["Seus dados", "Como receber", "Como pagar", "Revise e confirme"] as const;
+const input = "h-12 w-full rounded-xl border border-input bg-card px-4 text-[16px] transition-shadow placeholder:text-muted-foreground/70 focus:border-foreground/40 focus:outline-none focus:ring-4 focus:ring-black/5";
+const STEPS = ["Identificação", "Entrega", "Pagamento"] as const;
 
 function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveProduct; qty: number; color: string | null; preferCod: boolean }) {
   const s = useSettings();
@@ -109,13 +108,20 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   const [codMethod, setCodMethod] = useState(s.cod_methods[0] ?? "");
   const [simN, setSimN] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const { register, handleSubmit, trigger, setValue, watch, formState: { errors } } = useForm<Form>({ resolver: zodResolver(schema), mode: "onBlur" });
   const v = watch();
+  const stepRefs = useRef<(HTMLElement | null)[]>([]);
+  const firstRender = useRef(true);
 
   useEffect(() => { track("InitiateCheckout", { content_ids: [p.slug], content_type: "product", value: (p.price * qty) / 100, currency: "BRL", num_items: qty }); }, [p.slug, p.price, qty]);
   // CEP já escolhido na loja: preenche e calcula.
   useEffect(() => { if (loc?.source === "cep" && loc.cep && !v.cep) void onCep(loc.cep); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [step]);
+  // Ao trocar de passo, leva o passo aberto para o topo da tela.
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    stepRefs.current[step]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step]);
 
   const subtotal = p.price * qty;
   const fullOk = !!quote && quote.mode !== "unknown";
@@ -129,7 +135,9 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   });
   const isCod = payment === "pagar_na_entrega" || payment === "pagar_na_loja";
   const codMethodForDelivery: PaymentMethod = delivery === "pickup" ? "pagar_na_loja" : "pagar_na_entrega";
-  const payNow = payment === "pix" ? total : isCod ? deposit : payment === "cartao" ? (plan.find((i) => i.n === simN)?.totalCents ?? total) : total;
+  const cardPick = payment === "cartao" ? plan.find((i) => i.n === simN) ?? null : null;
+  // O que o cliente vai pagar no total: no cartão parcelado, o total da parcela escolhida.
+  const finalTotal = cardPick ? cardPick.totalCents : total;
   // Lojas para retirada: da mais perto do CEP para a mais longe.
   const pickupList = useMemo(() => (quote?.coords ? storesByDistance(quote.coords).map((x) => x.store) : stores), [quote]);
   const chosenStore = getStore(pickupStore) ?? getStore(quote?.storeSlug) ?? near;
@@ -152,19 +160,16 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   }
 
   async function next() {
-    if (step === 0) { if (await trigger(["name", "cpf", "email", "phone"])) setStep(1); return; }
+    if (step === 0) { if (await trigger(["email", "name", "cpf", "phone"])) setStep(1); return; }
     if (step === 1) {
       if (!(await trigger(["cep", "street", "number"]))) return;
       if (delivery === "full" && !fullOk) return void toast.error("Informe um CEP válido ou escolha retirar na loja.");
       if (payment && !avail[payment].ok) setPayment(null);
       setStep(2); return;
     }
-    if (step === 2) {
-      if (!payment) return void toast.error("Escolha como pagar.");
-      if (payment === "cartao" && !simN) return void toast.error("Escolha em quantas vezes quer pagar no cartão.");
-      track("AddPaymentInfo", { content_ids: [p.slug], value: total / 100, currency: "BRL" });
-      setStep(3); return;
-    }
+    if (!payment) return void toast.error("Escolha como pagar.");
+    if (payment === "cartao" && !simN) return void toast.error("Escolha em quantas vezes quer pagar no cartão.");
+    track("AddPaymentInfo", { content_ids: [p.slug], value: total / 100, currency: "BRL" });
     void submit();
   }
 
@@ -191,184 +196,169 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
     } catch { toast.error("Não foi possível finalizar. Confira os dados e tente de novo."); setSubmitting(false); }
   }, () => { toast.error("Confira seus dados."); setStep(0); });
 
-  const Err = ({ k }: { k: keyof Form }) => errors[k] ? <p className="mt-1 text-[13px] text-destructive">{errors[k]?.message as string}</p> : null;
-  const cta = step === 3 ? (submitting ? "Enviando..." : isCod && deposit > 0 ? `Confirmar e pagar ${moneyCents(deposit)}` : payment === "cartao" ? "Ir para o pagamento" : "Confirmar a compra") : "Continuar";
+  const Err = ({ k }: { k: keyof Form }) => errors[k] ? <p className="mt-1.5 text-[13px] text-destructive">{errors[k]?.message as string}</p> : null;
+  const finishLabel = submitting ? "Enviando..." : !payment ? "Finalizar compra"
+    : isCod ? (deposit > 0 ? `Pagar sinal de ${moneyCents(deposit)} no Pix` : "Finalizar pedido")
+    : payment === "cartao" ? "Ir para o pagamento seguro" : `Pagar ${moneyCents(total)} no Pix`;
 
   // Quer sair sem pagar? Oferece pagar na entrega (uma vez por visita).
   const acceptCod = () => {
     setPreferCod(true);
-    if (step < 2) { toast.success("Combinado! No próximo passo, a opção Pague na entrega já vem marcada."); return; }
-    if (avail[codMethodForDelivery].ok) { setPayment(codMethodForDelivery); setStep(2); return; }
+    if (step < 2) { toast.success("Combinado! No pagamento, a opção Pague na entrega já vem marcada."); return; }
+    if (avail[codMethodForDelivery].ok) { setPayment(codMethodForDelivery); return; }
     if (avail.pagar_na_loja.ok || s.cod_enabled) { setDelivery("pickup"); setStep(1); toast("Para pagar na entrega, escolha a loja para retirar ou um endereço mais perto."); }
   };
 
-  const bottom = (
-    <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card shadow-[0_-2px_8px_rgba(0,0,0,0.06)] md:hidden">
-      <div className="flex items-center gap-3 px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-[12px] text-muted-foreground">{step >= 2 && isCod && deposit > 0 ? "Agora, no Pix" : "Você pagará"}</p>
-          <p className="text-[20px] font-light leading-none">{moneyCents(step >= 2 && payment ? payNow : total)}</p>
-        </div>
-        <button type="button" onClick={next} disabled={submitting} className="ml-auto flex h-12 min-w-40 items-center justify-center gap-2 rounded-md bg-primary px-4 text-[15px] font-semibold text-primary-foreground disabled:opacity-60">
-          {submitting && <Loader2 className="h-4 w-4 animate-spin" />}{cta}
-        </button>
-      </div>
-    </div>
-  );
+  const state = (i: number) => (i < step ? "done" : i === step ? "active" : "todo") as StepState;
+  const deliveryText = delivery === "pickup"
+    ? <>Retirar na <strong className="font-medium text-foreground">{chosenStore.name}</strong> · {storeAddressLine(chosenStore)}</>
+    : <>{v.street}, {v.number}{v.complement ? ` — ${v.complement}` : ""} · {v.city} - {v.uf}{quote?.mode === "free" && <span className="block font-medium text-success-strong">Chega grátis {s.delivery_estimate_text}</span>}</>;
+  const summary = <Summary p={p} qty={qty} color={color} subtotal={subtotal} freight={freight} delivery={delivery} total={finalTotal} deposit={isCod ? deposit : 0} quote={quote} cardN={cardPick?.n ?? null} />;
 
   return (
-    <Shell title={STEPS[step]!} onBack={step > 0 ? () => setStep(step - 1) : null} bottom={bottom}>
-      <form onSubmit={(e) => { e.preventDefault(); void next(); }} noValidate className="md:grid md:grid-cols-[1fr_340px] md:gap-4 md:px-4 md:pt-4">
-        <div className="space-y-3 p-3 md:p-0">
-          <p className="px-1 text-[13px] text-muted-foreground">Passo {step + 1} de 4</p>
+    <Shell>
+      {/* Celular: resumo recolhível no topo, como na Yampi. */}
+      <div className="border-b border-black/5 bg-card lg:hidden">
+        <button type="button" onClick={() => setSummaryOpen((o) => !o)} aria-expanded={summaryOpen} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+          <img src={p.images.white} alt="" width={40} height={40} className="h-10 w-10 rounded-lg bg-surface object-contain" />
+          <span className="min-w-0 flex-1"><span className="block text-[14px] font-medium">Resumo do pedido</span><span className="block truncate text-[12px] text-muted-foreground">{p.name}{color ? ` · ${color}` : ""}</span></span>
+          <span className="text-[16px] font-semibold tracking-tight">{moneyCents(finalTotal)}</span>
+          <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", summaryOpen && "rotate-180")} aria-hidden />
+        </button>
+        {summaryOpen && <div className="px-4 pb-4">{summary}</div>}
+      </div>
 
-          {step === 0 && (
-            <Card>
-              <h2 className="mb-4 text-[18px]">Seus dados</h2>
-              <div className="grid gap-4">
-                <F label="Nome completo" id="name"><input id="name" autoComplete="name" className={input} {...register("name")} /><Err k="name" /></F>
-                <F label="CPF" id="cpf"><input id="cpf" inputMode="numeric" className={input} {...register("cpf", { onChange: (e) => setValue("cpf", maskCpf(e.target.value)) })} /><Err k="cpf" /></F>
-                <F label="Celular com DDD" id="phone"><input id="phone" inputMode="tel" autoComplete="tel" className={input} {...register("phone", { onChange: (e) => setValue("phone", maskPhone(e.target.value)) })} /><Err k="phone" /></F>
-                <F label="E-mail" id="email"><input id="email" type="email" autoComplete="email" className={input} {...register("email")} /><Err k="email" /></F>
+      <Stepper step={step} />
+
+      <form onSubmit={(e) => { e.preventDefault(); void next(); }} noValidate className="px-3 md:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
+        <div className="space-y-3 md:space-y-4">
+          <StepCard n={1} title={STEPS[0]} state={state(0)} onEdit={() => setStep(0)} refEl={(el) => { stepRefs.current[0] = el; }}
+            summary={<>{v.name}<br />{v.email} · {v.phone}</>} hint="Seus dados para o pedido.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <F label="E-mail" id="email" className="sm:col-span-2"><input id="email" type="email" autoComplete="email" placeholder="voce@email.com" className={input} {...register("email")} /><Err k="email" /></F>
+              <F label="Nome completo" id="name" className="sm:col-span-2"><input id="name" autoComplete="name" className={input} {...register("name")} /><Err k="name" /></F>
+              <F label="CPF" id="cpf"><input id="cpf" inputMode="numeric" placeholder="000.000.000-00" className={input} {...register("cpf", { onChange: (e) => setValue("cpf", maskCpf(e.target.value)) })} /><Err k="cpf" /></F>
+              <F label="Celular com DDD" id="phone"><input id="phone" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" className={input} {...register("phone", { onChange: (e) => setValue("phone", maskPhone(e.target.value)) })} /><Err k="phone" /></F>
+            </div>
+            <p className="mt-4 flex items-center gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />Usamos seus dados só para este pedido e para combinar a entrega.</p>
+            <Continue label="Continuar" />
+          </StepCard>
+
+          <StepCard n={2} title={STEPS[1]} state={state(1)} onEdit={() => setStep(1)} refEl={(el) => { stepRefs.current[1] = el; }}
+            summary={deliveryText} hint="Preencha seus dados para continuar.">
+            <F label="CEP" id="cep">
+              <div className="flex items-center gap-3">
+                <input id="cep" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" className={cn(input, "max-w-[180px]")} {...register("cep", { onChange: (e) => onCep(e.target.value) })} />
+                <a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noreferrer" className="text-[14px] text-link hover:underline">Não sei meu CEP</a>
               </div>
-              <p className="mt-3 text-[12px] text-muted-foreground">Usamos seus dados só para este pedido e para combinar a entrega.</p>
-            </Card>
-          )}
-
-          {step === 1 && (
-            <>
-              <Card>
-                <h2 className="mb-3 text-[18px]">Onde você quer receber?</h2>
-                <F label="CEP" id="cep"><input id="cep" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" className={input} {...register("cep", { onChange: (e) => onCep(e.target.value) })} /><Err k="cep" /></F>
-                <div className="mt-2 min-h-5 text-[13px]" aria-live="polite">
-                  {cepState === "loading" && <span className="flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />Buscando endereço e frete...</span>}
-                  {cepState === "error" && <span className="text-destructive">{cepError}</span>}
+              <Err k="cep" />
+            </F>
+            <div className="mt-2 min-h-5 text-[13px]" aria-live="polite">
+              {cepState === "loading" && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />Buscando endereço e frete...</span>}
+              {cepState === "error" && <span className="text-destructive">{cepError}</span>}
+            </div>
+            {quote && (
+              <>
+                <div className="mt-1 grid grid-cols-6 gap-3">
+                  <F label="Rua" id="street" className="col-span-6"><input id="street" autoComplete="address-line1" className={input} {...register("street")} /><Err k="street" /></F>
+                  <F label="Número" id="number" className="col-span-2"><input id="number" inputMode="numeric" className={input} {...register("number")} /><Err k="number" /></F>
+                  <F label="Complemento (opcional)" id="complement" className="col-span-4"><input id="complement" className={input} {...register("complement")} /></F>
+                  <F label="Bairro" id="district" className="col-span-6"><input id="district" className={input} {...register("district")} /></F>
+                  <p className="col-span-6 flex items-center gap-1.5 text-[14px] text-muted-foreground"><MapPin className="h-4 w-4 shrink-0" />{quote.address.city} - {quote.address.uf}{quote.distanceKm != null && (quote.distanceKm <= 3 ? " · na cidade de uma das nossas lojas" : ` · a ~${quote.distanceKm} km da loja mais perto`)}</p>
                 </div>
-                {quote && (
-                  <div className="mt-2 grid grid-cols-6 gap-3">
-                    <F label="Rua" id="street" className="col-span-6"><input id="street" autoComplete="address-line1" className={input} {...register("street")} /><Err k="street" /></F>
-                    <F label="Número" id="number" className="col-span-2"><input id="number" inputMode="numeric" className={input} {...register("number")} /><Err k="number" /></F>
-                    <F label="Complemento (opcional)" id="complement" className="col-span-4"><input id="complement" className={input} {...register("complement")} /></F>
-                    <F label="Bairro" id="district" className="col-span-6"><input id="district" className={input} {...register("district")} /></F>
-                    <p className="col-span-6 flex items-center gap-1 text-[14px] text-muted-foreground"><MapPin className="h-4 w-4" />{quote.address.city} - {quote.address.uf}{quote.distanceKm != null && (quote.distanceKm <= 3 ? " · na cidade de uma das nossas lojas" : ` · a ~${quote.distanceKm} km da loja mais perto`)}</p>
+
+                <p className="mb-2 mt-6 text-[15px] font-semibold">Como você quer receber?</p>
+                <div role="radiogroup" aria-label="Forma de entrega" className="space-y-2.5">
+                  <Option checked={delivery === "full"} disabled={!fullOk} onSelect={() => setDelivery("full")} icon={<Truck className="h-5 w-5" strokeWidth={1.75} />}
+                    title="Receber no meu endereço"
+                    desc={fullOk ? (quote.mode === "unknown" ? "" : quote.mode === "arrange" ? `Fora do raio de ${s.free_shipping_radius_km} km: frete combinado com a loja` : `Chega ${s.delivery_estimate_text} em ${quote.address.city}`) : "Indisponível para este CEP"}
+                    right={fullOk ? (quote.mode === "free" ? <span className="font-semibold text-success-strong">Grátis</span> : quote.freightCents != null ? moneyCents(quote.freightCents) : <span className="text-[13px]">A combinar</span>) : null} />
+                  <Option checked={delivery === "pickup"} onSelect={() => setDelivery("pickup")} icon={<Store className="h-5 w-5" strokeWidth={1.75} />} title="Retirar na loja"
+                    desc={`${chosenStore.name} · ${chosenStore.city} - ${chosenStore.uf}`} right={<span className="font-semibold text-success-strong">Grátis</span>} />
+                </div>
+
+                {delivery === "pickup" && (
+                  <div className="mt-4 overflow-hidden rounded-2xl border border-black/10">
+                    <p className="px-4 pt-4 text-[14px] font-semibold">Em qual loja você quer retirar?</p>
+                    <div role="radiogroup" aria-label="Loja para retirada" className="mt-1 divide-y divide-black/5">
+                      {(allStores ? pickupList : pickupList.slice(0, 4).concat(pickupList.slice(4).filter((x) => x.slug === chosenStore.slug))).map((st, i) => (
+                        <button key={st.slug} type="button" role="radio" aria-checked={chosenStore.slug === st.slug} onClick={() => setPickupStore(st.slug)}
+                          className={cn("flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors", chosenStore.slug === st.slug ? "bg-primary-soft/60" : "hover:bg-surface")}>
+                          <Radio on={chosenStore.slug === st.slug} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[15px] font-medium">{st.name}</span>
+                            <span className="block text-[13px] text-muted-foreground">{st.address ? `${st.address} · ${st.city} - ${st.uf}` : `${st.city} - ${st.uf} · a loja envia o endereço pelo WhatsApp`}</span>
+                            {i === 0 && quote.coords && <span className="mt-0.5 block text-[12px] font-semibold text-success-strong">Mais perto de você</span>}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    {!allStores && pickupList.length > 4 && (
+                      <button type="button" onClick={() => setAllStores(true)} className="h-12 w-full border-t border-black/5 text-[15px] text-link hover:bg-surface">Ver todas as {pickupList.length} lojas</button>
+                    )}
                   </div>
                 )}
-              </Card>
-              {quote && (
-                <Card className="p-0">
-                  <div role="radiogroup" aria-label="Forma de entrega">
-                    <Option checked={delivery === "full"} disabled={!fullOk} onSelect={() => setDelivery("full")}
-                      title="Enviar no meu endereço" desc={`${v.street || quote.address.street}${v.number ? `, ${v.number}` : ""} · ${quote.address.city} - ${quote.address.uf}`}
-                      extra={fullOk ? (quote.mode === "free" ? <span className="flex items-center gap-1.5 text-[13px]"><span className="font-semibold text-success-strong">Chega grátis {s.delivery_estimate_text}</span><Full /></span>
-                        : quote.mode === "paid" ? <span className="text-[13px]">Fora do raio de frete grátis</span> : <span className="text-[13px] text-muted-foreground">Fora do raio de {s.free_shipping_radius_km} km: frete combinado com a loja</span>) : null}
-                      right={fullOk ? (quote.mode === "free" ? <span className="font-semibold text-success-strong">Grátis</span> : quote.freightCents != null ? moneyCents(quote.freightCents) : <span className="text-[13px]">A combinar</span>) : null} />
-                    <Option checked={delivery === "pickup"} onSelect={() => setDelivery("pickup")} title="Retirar na loja"
-                      desc={`${chosenStore.name} · ${storeAddressLine(chosenStore)}`} right={<span className="font-semibold text-success-strong">Grátis</span>} last />
-                  </div>
-                </Card>
-              )}
-              {quote && delivery === "pickup" && (
-                <Card className="p-0">
-                  <p className="px-4 pt-4 text-[15px]">Em qual loja você quer retirar?</p>
-                  <div role="radiogroup" aria-label="Loja para retirada" className="mt-1">
-                    {(allStores ? pickupList : pickupList.slice(0, 4).concat(pickupList.slice(4).filter((x) => x.slug === chosenStore.slug))).map((st, i, arr) => (
-                      <Option key={st.slug} checked={chosenStore.slug === st.slug} onSelect={() => setPickupStore(st.slug)} icon={<Store className="h-5 w-5 text-primary" />}
-                        title={st.name} desc={st.address ? `${st.address} · ${st.city} - ${st.uf}` : `${st.city} - ${st.uf} · a loja envia o endereço pelo WhatsApp`}
-                        extra={i === 0 && quote.coords ? <span className="text-[12px] font-semibold text-success-strong">Mais perto de você</span> : undefined} last={i === arr.length - 1 && allStores} />
-                    ))}
-                  </div>
-                  {!allStores && pickupList.length > 4 && (
-                    <button type="button" onClick={() => setAllStores(true)} className="h-12 w-full border-t border-line text-[15px] text-link">Ver todas as {pickupList.length} lojas</button>
-                  )}
-                </Card>
-              )}
-            </>
-          )}
+              </>
+            )}
+            <Continue label="Continuar para o pagamento" />
+          </StepCard>
 
-          {step === 2 && (
-            <>
-              <Card className="p-0">
-                <div role="radiogroup" aria-label="Forma de pagamento">
-                  <Option checked={payment === "pix"} disabled={!avail.pix.ok} onSelect={() => setPayment("pix")} icon={<QrCode className="h-6 w-6 text-primary" />}
-                    title="Pix" desc={avail.pix.ok ? "Aprovação na hora" : avail.pix.reason ?? ""} right={avail.pix.ok ? moneyCents(total) : null} />
-                  {avail.cartao.ok && plan.length > 0 && (
-                    <Option checked={payment === "cartao"} onSelect={() => setPayment("cartao")} icon={<CreditCard className="h-6 w-6 text-primary" />}
-                      title="Cartão de crédito" desc={`Em até ${plan.at(-1)!.n}x · você paga na página segura do Asaas`} />
+          <StepCard n={3} title={STEPS[2]} state={state(2)} onEdit={() => setStep(2)} refEl={(el) => { stepRefs.current[2] = el; }}
+            summary={null} hint="Preencha a entrega para continuar.">
+            <div role="radiogroup" aria-label="Forma de pagamento" className="space-y-2.5">
+              {s.cod_enabled && (
+                <div className="rounded-2xl bg-primary-soft p-1.5">
+                  <p className="flex items-center gap-1.5 px-3 pb-1.5 pt-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-primary"><HandCoins className="h-4 w-4" aria-hidden />Pague só quando receber</p>
+                  {delivery === "full" ? (
+                    <Option checked={payment === "pagar_na_entrega"} disabled={!avail.pagar_na_entrega.ok} onSelect={() => setPayment("pagar_na_entrega")} icon={<HandCoins className="h-5 w-5" strokeWidth={1.75} />}
+                      title="Pague na entrega" desc={avail.pagar_na_entrega.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} quando a moto chegar` : "Você paga quando a moto chegar") : avail.pagar_na_entrega.reason ?? ""} />
+                  ) : (
+                    <Option checked={payment === "pagar_na_loja"} disabled={!avail.pagar_na_loja.ok} onSelect={() => setPayment("pagar_na_loja")} icon={<Store className="h-5 w-5" strokeWidth={1.75} />}
+                      title="Pague na retirada" desc={avail.pagar_na_loja.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} na loja` : "Você paga quando retirar") : avail.pagar_na_loja.reason ?? ""} />
                   )}
-                  {s.cod_enabled && (
-                    <div className="border-2 border-primary bg-primary-soft">
-                      <p className="flex items-center gap-1.5 px-4 pt-3 text-[12px] font-bold uppercase tracking-wide text-primary"><HandCoins className="h-4 w-4" aria-hidden />Pague só quando receber</p>
-                      {delivery === "full" ? (
-                        <Option checked={payment === "pagar_na_entrega"} disabled={!avail.pagar_na_entrega.ok} onSelect={() => setPayment("pagar_na_entrega")} icon={<HandCoins className="h-6 w-6 text-primary" />}
-                          title="Pague na entrega" desc={avail.pagar_na_entrega.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} quando a moto chegar` : "Você paga quando a moto chegar") : avail.pagar_na_entrega.reason ?? ""} last />
-                      ) : (
-                        <Option checked={payment === "pagar_na_loja"} disabled={!avail.pagar_na_loja.ok} onSelect={() => setPayment("pagar_na_loja")} icon={<Store className="h-6 w-6 text-primary" />}
-                          title="Pague na retirada" desc={avail.pagar_na_loja.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} na loja` : "Você paga quando retirar") : avail.pagar_na_loja.reason ?? ""} last />
-                      )}
+                  {isCod && s.cod_methods.length > 0 && (
+                    <div className="px-3 pb-3 pt-3">
+                      <p className="mb-2 text-[14px]">Como você vai pagar {payment === "pagar_na_loja" ? "na loja" : "na entrega"}?</p>
+                      <div className="flex flex-wrap gap-2">{s.cod_methods.map((m) => (
+                        <button type="button" key={m} onClick={() => setCodMethod(m)} aria-pressed={codMethod === m}
+                          className={cn("h-10 rounded-full border px-4 text-[14px] transition-colors", codMethod === m ? "border-primary bg-card font-semibold text-primary" : "border-black/10 bg-card hover:border-black/25")}>{m}</button>
+                      ))}</div>
                     </div>
                   )}
                 </div>
-              </Card>
-              {isCod && s.cod_methods.length > 0 && (
-                <Card>
-                  <p className="mb-2 text-[15px]">Como você vai pagar {payment === "pagar_na_loja" ? "na loja" : "na entrega"}?</p>
-                  <div className="flex flex-wrap gap-2">{s.cod_methods.map((m) => (
-                    <button type="button" key={m} onClick={() => setCodMethod(m)} aria-pressed={codMethod === m}
-                      className={cn("h-11 rounded-full border px-4 text-[14px]", codMethod === m ? "border-link bg-[oklch(0.95_0.03_258)] font-semibold text-link" : "border-border bg-card")}>{m}</button>
-                  ))}</div>
-                </Card>
               )}
-              {payment === "cartao" && (
-                <Card>
-                  <label htmlFor="sim" className="mb-2 block text-[15px]">Em quantas vezes?</label>
-                  <select id="sim" value={simN ?? ""} onChange={(e) => setSimN(e.target.value ? Number(e.target.value) : null)} className={input}>
-                    <option value="">Escolha a quantidade de parcelas</option>
-                    {plan.map((i) => <option key={i.n} value={i.n}>{i.n}x {moneyCents(i.perCents)} {i.ratePct ? `(total ${moneyCents(i.totalCents)})` : "(à vista)"}</option>)}
-                  </select>
-                  <p className="mt-2 text-[12px] text-muted-foreground">Depois de confirmar, você digita os dados do cartão na página segura do Asaas.</p>
-                </Card>
-              )}
-            </>
-          )}
-
-          {step === 3 && (
-            <>
-              <Card>
-                <div className="flex gap-3">
-                  <img src={p.images.white} alt="" width={64} height={64} className="h-16 w-16 rounded-md border border-line object-contain" />
-                  <div className="min-w-0"><p className="line-clamp-2 text-[15px]">{p.title}</p><p className="text-[13px] text-muted-foreground">{color ? `Cor: ${color} · ` : ""}Quantidade: {qty}</p><p className="mt-1">{moneyCents(subtotal)}</p></div>
+              <Option checked={payment === "pix"} disabled={!avail.pix.ok} onSelect={() => setPayment("pix")} icon={<QrCode className="h-5 w-5" strokeWidth={1.75} />}
+                title="Pix" desc={avail.pix.ok ? "Aprovação na hora. O QR Code aparece na próxima tela." : avail.pix.reason ?? ""} right={avail.pix.ok ? moneyCents(total) : null} />
+              {avail.cartao.ok && plan.length > 0 && (
+                <div className={cn("rounded-2xl", payment === "cartao" && "ring-1 ring-primary/40")}>
+                  <Option checked={payment === "cartao"} onSelect={() => setPayment("cartao")} icon={<CreditCard className="h-5 w-5" strokeWidth={1.75} />}
+                    title="Cartão de crédito" desc={`Em até ${plan.at(-1)!.n}x de ${moneyCents(plan.at(-1)!.perCents)}`} />
+                  {payment === "cartao" && (
+                    <div className="px-4 pb-4">
+                      <label htmlFor="sim" className="mb-1.5 block text-[14px]">Em quantas vezes?</label>
+                      <select id="sim" value={simN ?? ""} onChange={(e) => setSimN(e.target.value ? Number(e.target.value) : null)} className={input}>
+                        <option value="">Escolha as parcelas</option>
+                        {plan.map((i) => <option key={i.n} value={i.n}>{i.n === 1 ? `1x de ${moneyCents(i.perCents)} (à vista)` : `${i.n}x de ${moneyCents(i.perCents)}`}</option>)}
+                      </select>
+                      <p className="mt-2 text-[12px] text-muted-foreground">Você digita os dados do cartão na página segura do Asaas.</p>
+                    </div>
+                  )}
                 </div>
-              </Card>
-              <Card>
-                <Row label="Entrega" onEdit={() => setStep(1)}>
-                  {delivery === "pickup" ? <>Retirar na {chosenStore.name} · {storeAddressLine(chosenStore)}</> : <>{v.street}, {v.number}{v.complement ? ` — ${v.complement}` : ""} · {v.city} - {v.uf}</>}
-                  {delivery === "full" && quote?.mode === "free" && <span className="block text-success-strong">Chega grátis {s.delivery_estimate_text}</span>}
-                </Row>
-                <Row label="Pagamento" onEdit={() => setStep(2)}>
-                  {payment === "pix" ? "Pix à vista" : payment === "cartao" ? `Cartão de crédito em ${simN ?? 1}x (página segura do Asaas)` : `${payment === "pagar_na_loja" ? "Pague na retirada" : "Pague na entrega"} · ${codMethod}`}
-                </Row>
-                <Row label="Seus dados" onEdit={() => setStep(0)} last>{v.name} · {v.email}</Row>
-              </Card>
-              <Totals subtotal={subtotal} freight={freight} delivery={delivery} total={total} deposit={isCod ? deposit : 0} quote={quote} />
-              {isCod && deposit > 0 && <p className="px-1 text-[13px] text-muted-foreground">Depois de confirmar, você paga o sinal de {moneyCents(deposit)} no Pix para reservar a moto. O restante ({moneyCents(total - deposit)}) é pago {payment === "pagar_na_loja" ? "na retirada" : "na entrega"}.</p>}
-            </>
-          )}
+              )}
+            </div>
+            {isCod && deposit > 0 && <p className="mt-4 text-[13px] text-muted-foreground">Ao finalizar, você paga o sinal de {moneyCents(deposit)} no Pix para reservar a moto. O restante ({moneyCents(total - deposit)}) é pago {payment === "pagar_na_loja" ? "na retirada" : "na entrega"}.</p>}
+            <button type="submit" disabled={submitting} className="mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60">
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" aria-hidden />}{finishLabel}
+            </button>
+            <p className="mt-3 text-center text-[12px] text-muted-foreground">Ambiente seguro. Pagamentos processados pelo Asaas.</p>
+          </StepCard>
           <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><label>Não preencha<input tabIndex={-1} autoComplete="off" {...register("website")} /></label></div>
-          <button type="submit" disabled={submitting} className="hidden h-12 w-full items-center justify-center gap-2 rounded-md bg-primary text-[16px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60 md:flex">
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}{cta}
-          </button>
         </div>
 
-        <aside className="hidden md:block">
-          <div className="sticky top-20 space-y-3">
-            <Card>
-              <h2 className="mb-3 text-[16px]">Resumo da compra</h2>
-              <div className="flex gap-3 border-b border-line pb-3">
-                <img src={p.images.white} alt="" width={56} height={56} className="h-14 w-14 rounded-md border border-line object-contain" />
-                <p className="line-clamp-2 text-[14px]">{p.title}<span className="block text-muted-foreground">{color ? `Cor: ${color} · ` : ""}Quantidade: {qty}</span></p>
-              </div>
-              <Totals subtotal={subtotal} freight={freight} delivery={delivery} total={total} deposit={isCod ? deposit : 0} quote={quote} bare />
-            </Card>
+        <aside className="hidden lg:block">
+          <div className="surface sticky top-[84px] p-6">
+            <h2 className="headline mb-4 text-[20px]">Resumo do pedido</h2>
+            {summary}
           </div>
         </aside>
       </form>
@@ -378,44 +368,100 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   );
 }
 
-const Card = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
-  <section className={cn("rounded-md bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.12)]", className)}>{children}</section>
-);
-const F = ({ label, id, className = "", children }: { label: string; id: string; className?: string; children: React.ReactNode }) => (
-  <div className={className}><label htmlFor={id} className="mb-1 block text-[13px] text-foreground/80">{label}</label>{children}</div>
-);
-function Row({ label, onEdit, children, last }: { label: string; onEdit: () => void; children: React.ReactNode; last?: boolean }) {
+type StepState = "done" | "active" | "todo";
+
+/** Barra de passos: 1 Identificação · 2 Entrega · 3 Pagamento. */
+function Stepper({ step }: { step: number }) {
   return (
-    <div className={cn("flex gap-3 py-3 first:pt-0", !last && "border-b border-line", last && "pb-0")}>
-      <div className="min-w-0 flex-1"><p className="text-[13px] text-muted-foreground">{label}</p><p className="text-[15px]">{children}</p></div>
-      <button type="button" onClick={onEdit} className="h-8 shrink-0 text-[14px] text-link">Alterar</button>
-    </div>
+    <ol className="mx-auto flex max-w-md items-center justify-between gap-2 px-6 py-5" aria-label="Passos da compra">
+      {STEPS.map((t, i) => (
+        <li key={t} className="flex flex-1 items-center gap-2 last:flex-none" aria-current={i === step ? "step" : undefined}>
+          <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold transition-colors",
+            i < step ? "bg-success text-success-foreground" : i === step ? "bg-primary text-primary-foreground" : "bg-black/[0.07] text-muted-foreground")}>
+            {i < step ? <Check className="h-4 w-4" strokeWidth={2.5} /> : i + 1}
+          </span>
+          <span className={cn("text-[12px] sm:text-[13px]", i === step ? "font-semibold" : "text-muted-foreground")}>{t}</span>
+          {i < STEPS.length - 1 && <span className={cn("mx-1 h-px flex-1", i < step ? "bg-success" : "bg-black/10")} aria-hidden />}
+        </li>
+      ))}
+    </ol>
   );
 }
-function Option({ checked, disabled, onSelect, icon, title, desc, extra, right, last }: { checked: boolean; disabled?: boolean; onSelect: () => void; icon?: React.ReactNode; title: string; desc: string; extra?: React.ReactNode; right?: React.ReactNode; last?: boolean }) {
+
+/** Cartão de um passo: aberto (com o formulário), concluído (resumo + Editar) ou ainda bloqueado. */
+function StepCard({ n, title, state, summary, hint, onEdit, refEl, children }: {
+  n: number; title: string; state: StepState; summary: React.ReactNode; hint: string; onEdit: () => void; refEl: (el: HTMLElement | null) => void; children: React.ReactNode;
+}) {
+  return (
+    <section ref={refEl} className={cn("surface scroll-mt-[76px] p-5 md:p-7", state === "todo" && "bg-card/60 shadow-none")} aria-labelledby={`passo-${n}`}>
+      <div className="flex items-center gap-3">
+        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold",
+          state === "done" ? "bg-success text-success-foreground" : state === "active" ? "bg-primary text-primary-foreground" : "bg-black/[0.07] text-muted-foreground")}>
+          {state === "done" ? <Check className="h-4 w-4" strokeWidth={2.5} /> : n}
+        </span>
+        <h2 id={`passo-${n}`} className={cn("text-[18px] font-semibold tracking-tight md:text-[20px]", state === "todo" && "text-muted-foreground")}>{title}</h2>
+        {state === "done" && <button type="button" onClick={onEdit} className="ml-auto text-[14px] font-medium text-link hover:underline">Editar</button>}
+      </div>
+      {state === "done" && summary && <div className="mt-2 pl-11 text-[14px] leading-relaxed text-muted-foreground">{summary}</div>}
+      {state === "todo" && <p className="mt-1 pl-11 text-[13px] text-muted-foreground">{hint}</p>}
+      {state === "active" && <div className="mt-5">{children}</div>}
+    </section>
+  );
+}
+
+const Continue = ({ label }: { label: string }) => (
+  <button type="submit" className="mt-6 flex h-[52px] w-full items-center justify-center rounded-full bg-primary text-[16px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover">{label}</button>
+);
+
+const F = ({ label, id, className = "", children }: { label: string; id: string; className?: string; children: React.ReactNode }) => (
+  <div className={className}><label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-foreground/80">{label}</label>{children}</div>
+);
+
+const Radio = ({ on }: { on: boolean }) => (
+  <span className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors", on ? "border-primary" : "border-black/25")} aria-hidden>
+    {on && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
+  </span>
+);
+
+function Option({ checked, disabled, onSelect, icon, title, desc, right }: { checked: boolean; disabled?: boolean; onSelect: () => void; icon?: React.ReactNode; title: string; desc: string; right?: React.ReactNode }) {
   return (
     <button type="button" role="radio" aria-checked={checked} disabled={disabled} onClick={onSelect}
-      className={cn("flex w-full items-start gap-3 px-4 py-4 text-left disabled:cursor-not-allowed disabled:opacity-50", !last && "border-b border-line", checked && "bg-[oklch(0.985_0.01_258)]")}>
-      <span className={cn("mt-0.5 h-5 w-5 shrink-0 rounded-full border-2", checked ? "border-[6px] border-link" : "border-input")} aria-hidden />
-      {icon}
-      <span className="min-w-0 flex-1"><span className="block text-[15px]">{title}</span><span className="block text-[13px] text-muted-foreground">{desc}</span>{extra && <span className="mt-1 block">{extra}</span>}</span>
+      className={cn("flex w-full items-start gap-3 rounded-2xl border bg-card px-4 py-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "border-primary" : "border-black/10 hover:border-black/25")}>
+      <Radio on={checked} />
+      {icon && <span className={cn("mt-px shrink-0", checked ? "text-primary" : "text-foreground/70")}>{icon}</span>}
+      <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium">{title}</span>{desc && <span className="block text-[13px] text-muted-foreground">{desc}</span>}</span>
       {right && <span className="shrink-0 text-[15px]">{right}</span>}
     </button>
   );
 }
-function Totals({ subtotal, freight, delivery, total, deposit, quote, bare }: { subtotal: number; freight: number | null; delivery: DeliveryMethod; total: number; deposit: number; quote: ShippingQuote | null; bare?: boolean }) {
-  const body = (
-    <dl className="space-y-2 pt-3 text-[15px]">
-      <div className="flex justify-between"><dt>Produto</dt><dd>{moneyCents(subtotal)}</dd></div>
-      <div className="flex justify-between"><dt>Frete</dt><dd>{delivery === "pickup" || freight === 0 ? <span className="text-success-strong">Grátis</span> : freight == null ? (quote ? "A combinar" : "—") : moneyCents(freight)}</dd></div>
-      <div className="flex justify-between border-t border-line pt-2 text-[17px]"><dt>Total</dt><dd>{moneyCents(total)}</dd></div>
-      {deposit > 0 && (
-        <>
-          <div className="flex justify-between text-[14px]"><dt>Sinal agora (Pix)</dt><dd className="font-semibold">{moneyCents(deposit)}</dd></div>
-          <div className="flex justify-between text-[14px] text-muted-foreground"><dt>Na entrega/retirada</dt><dd>{moneyCents(total - deposit)}</dd></div>
-        </>
-      )}
-    </dl>
+
+function Summary({ p, qty, color, subtotal, freight, delivery, total, deposit, quote, cardN }: {
+  p: LiveProduct; qty: number; color: string | null; subtotal: number; freight: number | null; delivery: DeliveryMethod; total: number; deposit: number; quote: ShippingQuote | null; cardN: number | null;
+}) {
+  const row = "flex justify-between gap-3";
+  return (
+    <div>
+      <div className="flex gap-3 border-b border-black/5 pb-4">
+        <img src={p.images.white} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl bg-surface object-contain" />
+        <div className="min-w-0 text-[14px]">
+          <p className="font-medium leading-snug">{p.name}</p>
+          <p className="text-muted-foreground">{color ? `${color} · ` : ""}Qtd. {qty}</p>
+          <p className="mt-0.5 font-medium">{moneyCents(subtotal)}</p>
+        </div>
+      </div>
+      <dl className="space-y-2.5 pt-4 text-[14px]">
+        <div className={row}><dt className="text-muted-foreground">Subtotal</dt><dd>{moneyCents(subtotal)}</dd></div>
+        <div className={row}><dt className="text-muted-foreground">Entrega</dt><dd>{delivery === "pickup" || freight === 0 ? <span className="font-medium text-success-strong">Grátis</span> : freight == null ? (quote ? "A combinar" : <span className="text-muted-foreground">Informe o CEP</span>) : moneyCents(freight)}</dd></div>
+        <div className={cn(row, "border-t border-black/5 pt-3 text-[17px] font-semibold tracking-tight")}><dt>Total</dt><dd>{moneyCents(total)}</dd></div>
+        {cardN && cardN > 1 && <p className="text-right text-[13px] text-muted-foreground">em {cardN}x de {moneyCents(Math.round(total / cardN))} no cartão</p>}
+        {deposit > 0 && (
+          <div className="mt-1 space-y-1.5 rounded-xl bg-primary-soft p-3 text-[13px]">
+            <div className={row}><dt>Sinal agora (Pix)</dt><dd className="font-semibold">{moneyCents(deposit)}</dd></div>
+            <div className={row}><dt className="text-muted-foreground">Na entrega/retirada</dt><dd>{moneyCents(total - deposit)}</dd></div>
+          </div>
+        )}
+      </dl>
+    </div>
   );
-  return bare ? body : <Card>{body}</Card>;
 }

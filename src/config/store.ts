@@ -58,7 +58,7 @@ export const shippingConfig = {
   payOnDeliveryMaxKm: 100,
   /** Preço em centavos por km além do raio. null = "Frete a combinar com a loja". */
   extraKmPrice: null as number | null,
-  deliveryEstimateText: "em até 2 dias úteis",
+  deliveryEstimateText: "em 24 a 48 horas",
 };
 
 export const paymentConfig = {

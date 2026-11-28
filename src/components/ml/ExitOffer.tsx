@@ -55,10 +55,10 @@ export function ExitOffer({ enabled, allowPath, deposit, balance, methods, payLa
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) leave(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md rounded-3xl p-7">
         <DialogHeader>
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft"><HandCoins className="h-7 w-7 text-primary" aria-hidden /></span>
-          <DialogTitle className="text-center text-[22px]">Prefere pagar quando receber?</DialogTitle>
+          <DialogTitle className="headline text-center text-[26px]">Prefere pagar quando receber?</DialogTitle>
           <DialogDescription className="text-center text-[15px] text-foreground/80">
             {deposit > 0
               ? <>Reserve sua moto com <strong>{moneyCents(deposit)} no Pix</strong> e pague os outros <strong>{moneyCents(balance)}</strong> {pickup ? "na retirada" : "quando ela chegar"}, em {payMethodsText(methods)}.</>
@@ -66,10 +66,10 @@ export function ExitOffer({ enabled, allowPath, deposit, balance, methods, payLa
           </DialogDescription>
         </DialogHeader>
         <div className="mt-2 space-y-2">
-          <button type="button" onClick={accept} disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary text-[16px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60">
+          <button type="button" onClick={accept} disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}Quero pagar {pickup ? "na retirada" : "na entrega"}
           </button>
-          <button type="button" onClick={leave} disabled={busy} className="h-11 w-full rounded-md text-[15px] text-link">
+          <button type="button" onClick={leave} disabled={busy} className="h-11 w-full rounded-full text-[15px] text-link hover:underline">
             {blocker.status === "blocked" ? "Sair mesmo assim" : `Continuar com ${payLabel}`}
           </button>
         </div>

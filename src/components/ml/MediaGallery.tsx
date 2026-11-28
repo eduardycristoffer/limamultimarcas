@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Armchair, BatteryCharging, Box, CircleDot, Flashlight, Leaf, Play, ShoppingBasket, Sparkles, Zap } from "lucide-react";
 import type { Product, ProductColor } from "@/data/products";
 import { cn } from "@/lib/utils";
-import { OfficialStore } from "./Chrome";
 
 const ICONS = { zap: Zap, battery: BatteryCharging, basket: ShoppingBasket, seat: Armchair, leaf: Leaf, retro: Sparkles, box: Box, light: Flashlight, disc: CircleDot } as const;
 
@@ -80,22 +79,21 @@ export function MediaGallery({ p, color }: { p: Product; color?: ProductColor | 
             </div>
           ))}
         </div>
-        <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-card/95 px-3 py-1.5 shadow-sm"><OfficialStore /></span>
-        <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-semibold text-white" aria-live="polite">{active + 1} / {slides.length}</span>
+        <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur" aria-live="polite">{active + 1} / {slides.length}</span>
       </div>
 
       {/* Computador: miniaturas + imagem com zoom */}
-      <div className="hidden gap-3 md:flex">
+      <div className="hidden gap-4 md:flex">
         <div className="flex flex-col gap-2">
           {slides.map((s, i) => (
             <button key={`${i}-${s.thumb}`} type="button" onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} aria-label={s.alt}
-              className={cn("relative h-14 w-14 overflow-hidden rounded-md border bg-card", active === i ? "border-2 border-link" : "border-border")}>
+              className={cn("relative h-16 w-16 overflow-hidden rounded-xl bg-card transition-shadow", active === i ? "ring-2 ring-foreground/80" : "ring-1 ring-border hover:ring-foreground/30")}>
               <img src={s.thumb} alt="" width={56} height={56} loading="lazy" className="h-full w-full object-cover" />
               {s.kind === "video" && <span className="absolute inset-0 flex items-center justify-center bg-black/30"><Play className="h-5 w-5 fill-white text-white" /></span>}
             </button>
           ))}
         </div>
-        <div className="relative aspect-square flex-1 overflow-hidden rounded-md bg-card"
+        <div className="relative aspect-square flex-1 overflow-hidden rounded-3xl bg-card"
           onMouseMove={(e) => { if (cur.kind !== "white" && cur.kind !== "studio" && cur.kind !== "photo") return; const r = e.currentTarget.getBoundingClientRect(); setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
           onMouseLeave={() => setZoom(null)}>
           <div className={cn("h-full w-full transition-transform duration-100", zoom && "cursor-zoom-in")} style={zoom ? { transform: "scale(2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}>
