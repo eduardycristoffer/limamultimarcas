@@ -140,6 +140,23 @@ export const testAsaasConnection = createServerFn({ method: "POST" }).middleware
   catch (e) { return { ok: false, error: `O Asaas recusou a chave (${(e as Error).message}). Confira se ela é do ambiente ${a.env === "sandbox" ? "de testes (sandbox)" : "de produção"}.` }; }
 });
 
+/** Pix de teste de R$ 10 cobrado do próprio dono, para conferir a cobrança e o aviso do Asaas. */
+export const adminCreateTestPix = createServerFn({ method: "POST" }).middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({ cpfCnpj: z.string().trim().max(20).optional() }).parse(d ?? {}))
+  .handler(async ({ data }) => {
+    const srv = await import("./store.server");
+    const { createTestPix, TEST_REF_PREFIX } = await import("./asaas.server");
+    const a = await srv.asaasConfig();
+    if (!a.apiKey) return { ok: false as const, error: "Cole a chave da API primeiro." };
+    const ref = `${TEST_REF_PREFIX}${Date.now().toString(36).toUpperCase()}`;
+    try {
+      const pix = await createTestPix({ apiKey: a.apiKey, env: a.env, siteUrl: a.siteUrl }, 1000, ref, data.cpfCnpj);
+      return { ok: true as const, ref, valueCents: 1000, ...pix };
+    } catch (e) {
+      return { ok: false as const, error: `O Asaas não gerou o Pix: ${(e as Error).message}.` };
+    }
+  });
+
 export const getMetaStatus = createServerFn({ method: "GET" }).middleware([requireAdmin]).handler(async () => {
   const srv = await import("./store.server");
   const s = await srv.getSettings();

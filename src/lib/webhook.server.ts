@@ -1,5 +1,5 @@
 import { mapAsaasEvent, parseAsaasWebhook, timingSafeEqualStr } from "./order-rules";
-import { chargeCents } from "./asaas.server";
+import { chargeCents, isTestRef } from "./asaas.server";
 import type { OrderRow } from "./store.server";
 
 type Deps = typeof import("./store.server");
@@ -24,7 +24,10 @@ export async function handleAsaasWebhook(token: string | null, payload: unknown,
   // A referência externa é o número do pedido: tem que bater com a cobrança encontrada.
   if (order && info.externalReference && info.externalReference !== order.order_number) order = null;
 
-  if (!order) {
+  if (!order && isTestRef(info.externalReference)) {
+    // Pix de teste gerado no painel: só registra que o aviso chegou.
+    result = "teste";
+  } else if (!order) {
     // Cobrança antiga de um pedido que trocou de forma de pagamento: não é erro.
     result = info.externalReference ? "outra_cobranca" : "sem_correspondencia";
     if (info.externalReference) {

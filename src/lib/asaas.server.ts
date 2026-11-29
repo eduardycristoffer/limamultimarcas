@@ -115,3 +115,46 @@ export async function deleteCharge(cfg: AsaasConfig, paymentId: string, f: typeo
 export async function testConnection(cfg: AsaasConfig, f: typeof fetch = fetch) {
   await call(cfg, "/customers?limit=1", {}, f);
 }
+
+// ---------- Pix de teste (painel → Configurações → Asaas) ----------
+
+/** Referência das cobranças de teste: o webhook reconhece e não mexe em pedido nenhum. */
+export const TEST_REF_PREFIX = "TESTE-";
+export const isTestRef = (ref: string | null | undefined) => !!ref && ref.startsWith(TEST_REF_PREFIX);
+
+export type TestPix = { paymentId: string; invoiceUrl: string | null; pixCopyPaste: string; qrImage: string | null };
+
+/**
+ * Cobra um Pix pequeno do próprio dono, pelo mesmo caminho do checkout, para conferir a cobrança e o aviso (webhook).
+ * Quem paga é o CPF/CNPJ da própria conta Asaas, ou o informado no painel.
+ */
+export async function createTestPix(cfg: AsaasConfig, valueCents: number, ref: string, cpfCnpjIn?: string, f: typeof fetch = fetch): Promise<TestPix> {
+  let cpfCnpj = (cpfCnpjIn ?? "").replace(/\D/g, "");
+  let name = "Teste do site Lima";
+  if (!cpfCnpj) {
+    const info = await call(cfg, "/myAccount/commercialInfo/", {}, f);
+    cpfCnpj = String(info["cpfCnpj"] ?? "").replace(/\D/g, "");
+    const owner = String(info["companyName"] ?? info["name"] ?? "").trim();
+    if (owner) name = `${owner} (teste do site)`;
+  }
+  if (cpfCnpj.length !== 11 && cpfCnpj.length !== 14) throw new AsaasError("informe o CPF ou CNPJ de quem vai pagar", 400);
+  const found = await call(cfg, `/customers?cpfCnpj=${cpfCnpj}&limit=1`, {}, f);
+  const first = Array.isArray(found["data"]) ? (found["data"] as Json[])[0] : undefined;
+  let customer = first && typeof first["id"] === "string" ? first["id"] : "";
+  if (!customer) {
+    const created = await call(cfg, "/customers", { method: "POST", body: { name, cpfCnpj, externalReference: "lima-teste", notificationDisabled: true } }, f);
+    customer = String(created["id"] ?? "");
+    if (!customer) throw new AsaasError("cliente sem id", 500);
+  }
+  const pay = await call(cfg, "/payments", { method: "POST", body: {
+    customer, billingType: "PIX", value: reais(valueCents), dueDate: dueDate(1),
+    description: "Teste do site Lima Multimarcas: Pix e aviso de pagamento", externalReference: ref,
+  } }, f);
+  const id = String(pay["id"] ?? "");
+  if (!id) throw new AsaasError("cobrança sem id", 500);
+  const qr = await call(cfg, `/payments/${encodeURIComponent(id)}/pixQrCode`, {}, f);
+  const payload = typeof qr["payload"] === "string" ? qr["payload"] : "";
+  if (!payload) throw new AsaasError("o Asaas não gerou o QR Code. Confira se a conta tem uma chave Pix cadastrada", 500);
+  const img = typeof qr["encodedImage"] === "string" && qr["encodedImage"] ? `data:image/png;base64,${qr["encodedImage"]}` : null;
+  return { paymentId: id, invoiceUrl: typeof pay["invoiceUrl"] === "string" ? pay["invoiceUrl"] : null, pixCopyPaste: payload, qrImage: img };
+}

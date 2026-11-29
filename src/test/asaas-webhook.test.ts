@@ -65,3 +65,13 @@ describe("handleAsaasWebhook (banco mockado)", () => {
     expect(r.result).toBe("ignorado"); expect(applied).toHaveLength(0);
   });
 });
+
+describe("Pix de teste do painel", () => {
+  it("referência TESTE- só registra o aviso, sem mexer em pedido", async () => {
+    const { d, applied, events } = deps([order]);
+    const r = await handleAsaasWebhook("segredo-com-mais-de-32-caracteres-123", body("PAYMENT_RECEIVED", 10, "TESTE-ABC123", "pay_teste"), d);
+    expect(r).toEqual({ status: 200, result: "teste" });
+    expect(applied).toHaveLength(0);
+    expect(events[0]).toMatchObject({ result: "teste", order_number: "TESTE-ABC123" });
+  });
+});

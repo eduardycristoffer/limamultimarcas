@@ -3,12 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Copy } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Loader2 } from "lucide-react";
 import { AdminShell, adminInput } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { adminGetSettings, adminSaveSettings, adminWebhookEvents, getAsaasStatus, getMetaStatus, saveAsaasCredentials, saveMetaToken, testAsaasConnection } from "@/lib/admin.functions";
+import { adminCreateTestPix, adminGetSettings, adminSaveSettings, adminWebhookEvents, getAsaasStatus, getMetaStatus, saveAsaasCredentials, saveMetaToken, testAsaasConnection } from "@/lib/admin.functions";
 import { DEFAULT_RATES, installmentPlan, sanitizeRates } from "@/lib/order-rules";
 import { money } from "@/lib/format";
 
@@ -61,8 +61,14 @@ function useSaveSettings() {
 }
 
 const RESULT_LABEL: Record<string, string> = {
-  aplicado: "Aplicado", ignorado: "Ignorado", sem_correspondencia: "Sem correspondência", outra_cobranca: "Cobrança antiga (pedido trocou a forma de pagamento)", valor_divergente: "Valor menor que o pedido",
+  aplicado: "Aplicado", ignorado: "Ignorado", sem_correspondencia: "Sem correspondência", outra_cobranca: "Cobrança antiga (pedido trocou a forma de pagamento)", valor_divergente: "Valor menor que o pedido", teste: "Pix de teste",
 };
+const EVENT_LABEL: Record<string, string> = {
+  PAYMENT_CREATED: "cobrança criada", PAYMENT_UPDATED: "cobrança alterada", PAYMENT_RECEIVED: "pagamento recebido", PAYMENT_CONFIRMED: "pagamento confirmado",
+  PAYMENT_OVERDUE: "cobrança vencida", PAYMENT_DELETED: "cobrança apagada", PAYMENT_REFUNDED: "pagamento estornado",
+};
+const PAID_EVENTS = ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"];
+const eventOf = (p: unknown) => (p && typeof p === "object" && typeof (p as { event?: unknown }).event === "string" ? (p as { event: string }).event : null);
 
 function AsaasTab({ siteUrl: initialSite }: { siteUrl: string }) {
   const status = useServerFn(getAsaasStatus); const saveCreds = useServerFn(saveAsaasCredentials); const events = useServerFn(adminWebhookEvents); const test = useServerFn(testAsaasConnection);
@@ -132,6 +138,7 @@ function AsaasTab({ siteUrl: initialSite }: { siteUrl: string }) {
           </div>
         ) : <p className="text-sm text-muted-foreground">Aparece aqui depois que você salvar o endereço público do site.</p>}
       </Box>
+      <TestPixBox hasKey={d.hasKey} />
       <Box title="Passo a passo">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>No Asaas: Integrações → Chave de API → gerar chave. Cole aqui e escolha o ambiente.</li>
@@ -144,12 +151,82 @@ function AsaasTab({ siteUrl: initialSite }: { siteUrl: string }) {
         {ev.isPending ? <div className="h-16 animate-pulse rounded bg-muted" /> : !ev.data?.length ? <p className="text-sm text-muted-foreground">Nenhum aviso recebido ainda.</p> : (
           <ul className="divide-y divide-border text-sm">{ev.data.map((e) => (
             <li key={e.id} className="py-2"><span className={e.result === "sem_correspondencia" || e.result === "valor_divergente" ? "font-semibold text-primary" : "font-semibold"}>{RESULT_LABEL[e.result ?? ""] ?? e.result}</span>
+              {eventOf(e.payload) && ` · ${EVENT_LABEL[eventOf(e.payload)!] ?? eventOf(e.payload)}`}
               {" · "}{new Date(e.created_at).toLocaleString("pt-BR")}{e.order_number && ` · ${e.order_number}`}
               {(e.result === "sem_correspondencia" || e.result === "valor_divergente") && <details className="mt-1"><summary className="cursor-pointer text-link">Ver dados</summary><pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-xs">{JSON.stringify(e.payload, null, 2)}</pre></details>}
             </li>))}</ul>
         )}
       </Box>
     </>
+  );
+}
+
+type TestPixResult = Extract<Awaited<ReturnType<typeof adminCreateTestPix>>, { ok: true }>;
+
+/** Pix de R$ 10 cobrado do próprio dono: confere a cobrança no Asaas e se o aviso (webhook) chega ao site. */
+function TestPixBox({ hasKey }: { hasKey: boolean }) {
+  const create = useServerFn(adminCreateTestPix); const events = useServerFn(adminWebhookEvents);
+  const [pix, setPix] = useState<TestPixResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [doc, setDoc] = useState("");
+  const [askDoc, setAskDoc] = useState(false);
+  const mine = (data: Awaited<ReturnType<typeof events>> | undefined) => (data ?? []).filter((e) => pix && e.order_number === pix.ref).map((e) => eventOf(e.payload) ?? "");
+  const ev = useQuery({
+    queryKey: ["admin", "webhook-events"], queryFn: () => events(), enabled: !!pix,
+    refetchInterval: (q) => (pix && !mine(q.state.data).some((x) => PAID_EVENTS.includes(x)) ? 4000 : false),
+  });
+  const got = mine(ev.data);
+  const created = got.length > 0, paid = got.some((x) => PAID_EVENTS.includes(x));
+  const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Copiado!"));
+
+  async function gen() {
+    setBusy(true);
+    try {
+      const r = await create({ data: doc.trim() ? { cpfCnpj: doc.trim() } : {} });
+      if (r.ok) setPix(r);
+      else { toast.error(r.error); if (!/QR Code/.test(r.error)) setAskDoc(true); }
+    } catch { toast.error("Não foi possível gerar agora."); } finally { setBusy(false); }
+  }
+
+  return (
+    <Box title="Testar pagamento e aviso (Pix de R$ 10)">
+      {!pix ? (
+        <>
+          <p className="mb-3 text-sm text-muted-foreground">Gera um Pix de <strong>R$ 10,00</strong> pelo mesmo caminho do checkout, cobrado de você mesmo. Pague pelo app do banco e veja aqui se o aviso do Asaas chegou ao site. O dinheiro cai na sua conta Asaas (menos a tarifa do Pix) e nenhum pedido, estoque ou aviso de compra é alterado.</p>
+          {askDoc && <F id="tdoc" label="CPF ou CNPJ de quem vai pagar" hint="O Asaas não informou o da sua conta. Digite o seu e tente de novo."><input id="tdoc" inputMode="numeric" autoComplete="off" value={doc} onChange={(e) => setDoc(e.target.value)} className={adminInput} /></F>}
+          <Button type="button" variant="buy" className="mt-3 h-11" disabled={!hasKey || busy} onClick={gen}>{busy ? "Gerando..." : "Gerar Pix de teste de R$ 10"}</Button>
+        </>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+          {pix.qrImage && <img src={pix.qrImage} alt="QR Code do Pix de teste" width={200} height={200} className="h-[200px] w-[200px] rounded-lg border border-border bg-white p-2" />}
+          <div className="min-w-0 space-y-3 text-sm">
+            <p>Pix de <strong>{money(pix.valueCents)}</strong> · referência <span className="font-mono">{pix.ref}</span></p>
+            <F id="tcc" label="Pix copia e cola"><div className="flex gap-2"><input id="tcc" readOnly value={pix.pixCopyPaste} className={`${adminInput} font-mono text-xs`} /><Button type="button" variant="outline" className="h-11" onClick={() => copy(pix.pixCopyPaste)}><Copy />Copiar</Button></div></F>
+            <ul className="space-y-1.5">
+              <TestStep ok>Cobrança criada no Asaas</TestStep>
+              <TestStep ok={created}>Primeiro aviso do Asaas chegou ao site</TestStep>
+              <TestStep ok={paid}>Aviso de pagamento recebido</TestStep>
+            </ul>
+            {paid ? <p className="font-semibold text-success-strong">Tudo certo: o Asaas avisou o site que o Pix foi pago.</p>
+              : <p className="text-muted-foreground">Esperando o pagamento. Esta tela atualiza sozinha.</p>}
+            <div className="flex flex-wrap gap-2">
+              {pix.invoiceUrl && <Button asChild variant="outline" className="h-11"><a href={pix.invoiceUrl} target="_blank" rel="noreferrer">Abrir a cobrança no Asaas</a></Button>}
+              <Button type="button" variant="outline" className="h-11" onClick={() => setPix(null)}>Gerar outro</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Box>
+  );
+}
+
+function TestStep({ ok = false, children }: { ok?: boolean; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      {ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success-strong" aria-hidden /> : <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />}
+      <span className={ok ? "" : "text-muted-foreground"}>{children}</span>
+      <span className="sr-only">{ok ? "(feito)" : "(aguardando)"}</span>
+    </li>
   );
 }
 
