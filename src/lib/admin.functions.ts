@@ -160,3 +160,43 @@ export const adminWebhookEvents = createServerFn({ method: "GET" }).middleware([
   const { data } = await context.supabase.from("webhook_events").select("id, result, order_number, created_at, payload").order("created_at", { ascending: false }).limit(30);
   return data ?? [];
 });
+
+// ---------- Vendas feitas na loja (entram no aviso de compras e baixam o estoque do site) ----------
+
+export const adminListStoreSales = createServerFn({ method: "GET" }).middleware([requireAdmin]).handler(async ({ context }) => {
+  const { data } = await context.supabase.from("store_sales").select("id, product_slug, quantity, city, uf, store_slug, sold_at").order("sold_at", { ascending: false }).limit(100);
+  return data ?? [];
+});
+
+export const adminAddStoreSale = createServerFn({ method: "POST" }).middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({
+    slug: z.string().min(1).max(60), quantity: z.number().int().min(1).max(20),
+    storeSlug: z.string().max(60).nullable(), city: z.string().trim().min(2).max(80), uf: z.string().trim().length(2),
+    soldAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const day = new Date(`${data.soldAt}T12:00:00-03:00`);
+    if (Number.isNaN(day.getTime()) || day.getTime() > Date.now() + 86400_000) return { ok: false as const, error: "Data inválida." };
+    // Ao vivo e no mesmo dia: usa a hora de agora; dia passado: meio-dia daquele dia.
+    const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const soldAt = data.soldAt === today ? new Date().toISOString() : day.toISOString();
+    const { db } = await import("./store.server");
+    // Baixa o estoque primeiro: a contagem do site sempre bate com as vendas.
+    const { data: ok } = await db.rpc("adjust_stock", { _slug: data.slug, _delta: -data.quantity });
+    if (!ok) return { ok: false as const, error: "O estoque do site dessa moto é menor que a quantidade. Ajuste o estoque em Produtos antes." };
+    const { error } = await context.supabase.from("store_sales").insert({
+      product_slug: data.slug, quantity: data.quantity, store_slug: data.storeSlug, city: data.city, uf: data.uf.toUpperCase(), sold_at: soldAt, created_by: context.userId,
+    });
+    if (error) { await db.rpc("adjust_stock", { _slug: data.slug, _delta: data.quantity }); return { ok: false as const, error: "Não foi possível lançar a venda." }; }
+    return { ok: true as const };
+  });
+
+export const adminDeleteStoreSale = createServerFn({ method: "POST" }).middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase.from("store_sales").delete().eq("id", data.id).select("product_slug, quantity").maybeSingle();
+    if (!row) return { ok: false as const, error: "Venda não encontrada." };
+    const { db } = await import("./store.server");
+    await db.rpc("adjust_stock", { _slug: row.product_slug, _delta: row.quantity });
+    return { ok: true as const };
+  });

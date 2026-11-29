@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LayoutDashboard, LogOut, Package, Settings, ShoppingBag } from "lucide-react";
+import { BadgeDollarSign, LayoutDashboard, LogOut, Package, Settings, ShoppingBag } from "lucide-react";
 import type { ReactNode } from "react";
 import logo from "@/assets/logo-lima.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/admin", label: "Resumo", icon: LayoutDashboard },
   { to: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
   { to: "/admin/produtos", label: "Produtos", icon: Package },
+  { to: "/admin/vendas", label: "Vendas na loja", icon: BadgeDollarSign },
   { to: "/admin/configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
@@ -44,9 +45,9 @@ export function AdminShell({ title, children }: { title: string; children: React
           : admin.isError ? <div className="rounded-lg bg-card p-6 shadow-card"><p className="font-semibold">Acesso negado.</p><p className="text-sm text-muted-foreground">Esta conta não é administradora.</p></div>
           : children}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card md:hidden" aria-label="Painel">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card md:hidden" aria-label="Painel">
         {NAV.map((n) => (
-          <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/admin" }} className="flex h-16 flex-col items-center justify-center gap-1 text-xs text-muted-foreground" activeProps={{ className: "text-primary font-semibold" }}>
+          <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/admin" }} className="flex h-16 flex-col items-center justify-center gap-1 text-center text-[11px] leading-tight text-muted-foreground" activeProps={{ className: "text-primary font-semibold" }}>
             <n.icon className="h-5 w-5" />{n.label}
           </Link>
         ))}

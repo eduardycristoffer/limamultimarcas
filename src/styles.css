@@ -169,3 +169,12 @@
   h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
   a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [role="radio"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
+
+/* Aviso de compra: entrada suave e confete. */
+@keyframes toast-in { from { transform: translateY(18px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes confete {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  55% { transform: translate(calc(var(--dx) * 0.75), var(--dy)) rotate(calc(var(--rot) * 0.6)); opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 150px)) rotate(var(--rot)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .confete { display: none; } }

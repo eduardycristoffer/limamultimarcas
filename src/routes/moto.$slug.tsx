@@ -8,6 +8,7 @@ import { MediaGallery } from "@/components/ml/MediaGallery";
 import { PaymentSheet } from "@/components/ml/PaymentSheet";
 import { Price, moneyCents } from "@/components/ml/Price";
 import { ProductTile } from "@/components/ml/ProductTile";
+import { SalesToast } from "@/components/ml/SalesToast";
 import { ReviewPhotos } from "@/components/ml/ReviewPhotos";
 import { openLocationSheet } from "@/components/ml/LocationSheet";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
@@ -148,6 +149,7 @@ function ProductPage() {
         </section>
       </main>
       <SiteFooter />
+      <SalesToast />
       <BottomNav />
     </div>
   );
@@ -225,13 +227,15 @@ function BuyColumn({ p, color, onColor }: { p: LiveProduct; color: ProductColor 
         </div>
       </div>
 
-      <p className="mt-6 text-[15px] font-semibold">{p.stock > 0 ? "Em estoque" : "Sem estoque no momento"}{p.stock > 0 && p.stock <= 3 && <span className="ml-2 text-[13px] text-primary">Últimas unidades</span>}</p>
+      {p.stock > 0 && p.stock <= 3 ? (
+        <p className="mt-6 flex items-center gap-2 text-[15px] font-semibold text-primary"><span className="relative flex h-2.5 w-2.5" aria-hidden><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" /></span>Só {p.stock === 1 ? "resta 1 unidade" : `restam ${p.stock} unidades`}</p>
+      ) : <p className="mt-6 text-[15px] font-semibold">{p.stock > 0 ? "Em estoque" : "Sem estoque no momento"}</p>}
       {p.stock > 0 && (
         <label className="relative mt-3 flex h-12 items-center rounded-full bg-surface px-5 text-[15px]">
-          <span>Quantidade: <strong className="font-semibold">{qty}</strong> <span className="text-muted-foreground">({p.stock > 1 ? `${p.stock} disponíveis` : "1 disponível"})</span></span>
+          <span>Quantidade: <strong className="font-semibold">{qty}</strong></span>
           <ChevronDown className="ml-auto h-5 w-5 text-muted-foreground" aria-hidden />
           <select aria-label="Quantidade" value={qty} onChange={(e) => setQty(Number(e.target.value))} className="absolute inset-0 cursor-pointer opacity-0">
-            {Array.from({ length: Math.min(p.stock, 10) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1} {i ? "unidades" : "unidade"}</option>)}
+            {Array.from({ length: Math.min(p.stock, 3) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1} {i ? "unidades" : "unidade"}</option>)}
           </select>
         </label>
       )}

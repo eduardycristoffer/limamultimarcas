@@ -408,3 +408,24 @@ export const bootstrapAdmin = createServerFn({ method: "POST" })
     if (rErr) { await db.auth.admin.deleteUser(u.user.id); return { ok: false as const, error: "Não foi possível criar o administrador." }; }
     return { ok: true as const };
   });
+
+// ---------- Vendas reais para o aviso "Cliente de tal cidade comprou" ----------
+
+let salesCache: { at: number; data: import("./sales").PublicSale[] } | null = null;
+
+/** Vendas confirmadas dos últimos 60 dias (pedidos pagos do site + vendas da loja). Sem nome de cliente. */
+export const getRecentSales = createServerFn({ method: "GET" }).handler(async () => {
+  if (salesCache && Date.now() - salesCache.at < 20_000) return salesCache.data;
+  const { db } = await import("./store.server");
+  const { buildPublicSales, CONFIRMED_STATUSES } = await import("./sales");
+  const { getStore } = await import("@/config/store");
+  const since = new Date(Date.now() - 60 * 86400_000).toISOString();
+  const [o, s] = await Promise.all([
+    db.from("orders").select("id, product_slug, status, stock_reserved, city, uf, delivery_method, store_slug, paid_at, deposit_paid_at, delivered_at, created_at")
+      .in("status", [...CONFIRMED_STATUSES]).eq("stock_reserved", true).gte("created_at", since).order("created_at", { ascending: false }).limit(40),
+    db.from("store_sales").select("id, product_slug, city, uf, sold_at").gte("sold_at", since).order("sold_at", { ascending: false }).limit(40),
+  ]);
+  const data = buildPublicSales(o.data ?? [], s.data ?? [], (slug) => { const st = getStore(slug); return st ? { city: st.city, uf: st.uf } : null; });
+  salesCache = { at: Date.now(), data };
+  return data;
+});

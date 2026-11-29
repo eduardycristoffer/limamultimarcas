@@ -4,6 +4,7 @@ import { ChevronRight, CreditCard, HandCoins, MapPin, QrCode, Store, Truck } fro
 import { TopBar } from "@/components/ml/TopBar";
 import { BottomNav, HotBadge, SiteFooter } from "@/components/ml/Chrome";
 import { ProductTile } from "@/components/ml/ProductTile";
+import { SalesToast } from "@/components/ml/SalesToast";
 import { openLocationSheet } from "@/components/ml/LocationSheet";
 import { moneyCents } from "@/components/ml/Price";
 import { storeAddressLine, storeMapsUrl, stores } from "@/config/store";
@@ -75,6 +76,7 @@ function Home() {
         <StoresSection />
       </main>
       <SiteFooter />
+      <SalesToast />
       <BottomNav active="inicio" />
     </div>
   );
