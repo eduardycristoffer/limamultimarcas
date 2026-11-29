@@ -22,6 +22,13 @@
       "when": 1795886911571,
       "tag": "0002_orders_asaas_color_store",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795925250799,
+      "tag": "0003_create_store_sales",
+      "breakpoints": true
     }
   ]
 }

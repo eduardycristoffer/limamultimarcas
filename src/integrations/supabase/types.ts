@@ -272,6 +272,42 @@ export type Database = {
         }
         Relationships: []
       }
+      store_sales: {
+        Row: {
+          city: string
+          created_at: string
+          created_by: string | null
+          id: string
+          product_slug: string
+          quantity: number
+          sold_at: string
+          store_slug: string | null
+          uf: string
+        }
+        Insert: {
+          city: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          product_slug: string
+          quantity?: number
+          sold_at?: string
+          store_slug?: string | null
+          uf: string
+        }
+        Update: {
+          city?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          product_slug?: string
+          quantity?: number
+          sold_at?: string
+          store_slug?: string | null
+          uf?: string
+        }
+        Relationships: []
+      }
       store_settings: {
         Row: {
           asaas_env: string
