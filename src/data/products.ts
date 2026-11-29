@@ -42,8 +42,15 @@ export type MarketplaceReviews = {
    * Comentários copiados sem edição. Ficam de fora os que falam da loja que vendeu
    * (atendimento, entrega, embalagem), elogio ou reclamação, porque não são da Lima.
    */
-  comments: { stars: number; text: string; when: string }[];
+  comments: { stars: number; text: string; when: string; photos?: string[] }[];
+  /**
+   * Fotos que compradores enviaram nas opiniões do ML (copiadas para /img/avaliacoes).
+   * Ficam de fora fotos com rosto de pessoas, placa ou outro dado pessoal.
+   */
+  photos?: string[];
 };
+
+const av = (slug: string, ...n: string[]) => n.map((x) => `/img/avaliacoes/${slug}/${x}.jpg`);
 
 const img = (slug: string) => ({ white: `/img/${slug}-branco.jpg`, studio: `/img/${slug}-estudio.jpg`, street: `/img/${slug}-rua.jpg` });
 const vid = (slug: string) => ({ src: `/videos/${slug}.mp4`, poster: `/videos/${slug}-poster.jpg` });
@@ -152,15 +159,18 @@ export const products: Product[] = [
       source: "Mercado Livre",
       url: "https://www.mercadolivre.com.br/moto-eletrica-foston-x15-max-32km-h-preto/p/MLB76780703",
       rating: 4.3,
-      total: 30,
+      total: 29,
       checkedAt: "nov/2026",
       comments: [
         { stars: 5, text: "Meus filhos estão amando muito, ela é linda, a bateria dura muito, show de bola.", when: "nov/2026" },
         { stars: 4, text: "Gostei muito anda bem bom equilíbrio bem estável recomendo só a montagem é um pouco complicado más da para montar você mesmo se tiver alguma noção.", when: "nov/2026" },
-        { stars: 5, text: "Então produto vem desmontada,e não vem manual,como montar sozinho.", when: "out/2026" },
+        { stars: 5, text: "Top de mais 🙏.", when: "out/2026", photos: av("foston-x15-max", "04") },
+        { stars: 5, text: "Então produto vem desmontada,e não vem manual,como montar sozinho.", when: "out/2026", photos: av("foston-x15-max", "02", "03") },
+        { stars: 4, text: "", when: "nov/2026", photos: av("foston-x15-max", "05", "06", "07", "08") },
         { stars: 5, text: "Moto bonita.", when: "out/2026" },
         { stars: 5, text: "Ótima escolha.", when: "nov/2026" },
       ],
+      photos: av("foston-x15-max", "04", "11", "03", "02", "08", "07", "05", "06"),
     },
   },
   // ---------- Modelos novos (fotos reais da loja + foto still de estúdio feita no Magnific a partir delas) ----------
@@ -181,12 +191,13 @@ export const products: Product[] = [
       url: "https://produto.mercadolivre.com.br/MLB-4084298137-scooter-moto-eletrica-conduzza-1000-watts-tokyo-_JM",
       rating: 5, total: 11, checkedAt: "nov/2026",
       comments: [
-        { stars: 5, text: "Bonita, confortável e prática. Bateria durável. Sobe ladeiras íngremes com 1 pessoa (testado com 80 kg), mas com 2 pessoas não sobe.", when: "mar/2026" },
-        { stars: 5, text: "Muito top valeu a pena.", when: "2025" },
+        { stars: 5, text: "Bonita, confortável e prática. Bateria durável. Sobe ladeiras íngremes com 1 pessoa (testado com 80 kg), mas com 2 pessoas não sobe.", when: "mar/2026", photos: av("conduzza-tokyo", "06", "08") },
+        { stars: 5, text: "Muito top valeu a pena.", when: "2025", photos: av("conduzza-tokyo", "01") },
         { stars: 5, text: "Ela é perfeita. Amei demais. Parece uma bis.", when: "2025" },
-        { stars: 5, text: "Lindo demais amei.", when: "2025" },
-        { stars: 5, text: "Muitoo linda mesmo perfeita.", when: "2025" },
+        { stars: 5, text: "Lindo demais amei.", when: "2025", photos: av("conduzza-tokyo", "05") },
+        { stars: 5, text: "Muitoo linda mesmo perfeita.", when: "2025", photos: av("conduzza-tokyo", "09") },
       ],
+      photos: av("conduzza-tokyo", "06", "09", "01", "05", "08"),
     },
   }),
   novo({

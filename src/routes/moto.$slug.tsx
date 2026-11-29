@@ -8,6 +8,7 @@ import { MediaGallery } from "@/components/ml/MediaGallery";
 import { PaymentSheet } from "@/components/ml/PaymentSheet";
 import { Price, moneyCents } from "@/components/ml/Price";
 import { ProductTile } from "@/components/ml/ProductTile";
+import { ReviewPhotos } from "@/components/ml/ReviewPhotos";
 import { openLocationSheet } from "@/components/ml/LocationSheet";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -179,6 +180,12 @@ function BuyColumn({ p, color, onColor }: { p: LiveProduct; color: ProductColor 
           <span>({p.reviews.total}) no {p.reviews.source}</span>
         </a>
       )}
+      {p.reviews?.photos && p.reviews.photos.length > 0 && (
+        <div className="mt-3">
+          <p className="mb-1.5 text-[13px] text-muted-foreground">Fotos de quem comprou</p>
+          <ReviewPhotos photos={p.reviews.photos} max={5} thumb="h-14 w-14" />
+        </div>
+      )}
 
       <div className="mt-6">
         <p className="flex flex-wrap items-baseline gap-x-2"><Price cents={p.price} size="xl" /><span className="text-[15px] text-muted-foreground">à vista</span></p>
@@ -317,7 +324,7 @@ function Reviews({ r, name }: { r: MarketplaceReviews; name: string }) {
     <section id="opinioes" className="surface mx-3 mt-3 scroll-mt-28 px-5 py-6 md:mx-0 md:mt-4 md:rounded-[28px] md:px-8 md:py-8">
       <h2 className="headline text-[24px] md:text-[30px]">Opiniões do produto</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">
-        Opiniões de compradores da {name} no {r.source}, de várias lojas. Não são avaliações da Lima. Nota conferida em {r.checkedAt}.
+        Opiniões e fotos de compradores da {name} no {r.source}, de várias lojas. Não são avaliações da Lima. Nota conferida em {r.checkedAt}.
       </p>
       <div className="mt-4 grid gap-6 md:grid-cols-[220px_1fr]">
         <div>
@@ -327,13 +334,20 @@ function Reviews({ r, name }: { r: MarketplaceReviews; name: string }) {
           <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-[14px] text-link hover:underline">
             Ver todas no {r.source}<ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </a>
+          {r.photos && r.photos.length > 0 && (
+            <div className="mt-5">
+              <p className="mb-2 text-[14px] font-semibold">Fotos de compradores</p>
+              <ReviewPhotos photos={r.photos} max={6} thumb="h-[72px] w-[72px]" />
+            </div>
+          )}
         </div>
         <ul className="space-y-5">
           {r.comments.map((c, i) => (
             <li key={i} className="border-b border-line pb-4 last:border-0">
               <div className="flex items-center justify-between gap-3"><Stars value={c.stars} /><span className="text-[12px] text-muted-foreground">{c.when}</span></div>
-              <p className="mt-2 text-[15px]">{c.text}</p>
-              <p className="mt-1 text-[12px] text-muted-foreground">Comprador no {r.source}</p>
+              {c.text && <p className="mt-2 text-[15px]">{c.text}</p>}
+              {c.photos && c.photos.length > 0 && <ReviewPhotos photos={c.photos} className="mt-2" thumb="h-16 w-16" />}
+              <p className="mt-1.5 text-[12px] text-muted-foreground">Comprador no {r.source}</p>
             </li>
           ))}
         </ul>
