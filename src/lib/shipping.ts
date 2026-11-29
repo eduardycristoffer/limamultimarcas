@@ -35,7 +35,8 @@ export async function lookupCep(cep: string, f: typeof fetch = fetch): Promise<C
 const UF: Record<string, string> = { AC:"Acre",AL:"Alagoas",AP:"Amapá",AM:"Amazonas",BA:"Bahia",CE:"Ceará",DF:"Distrito Federal",ES:"Espírito Santo",GO:"Goiás",MA:"Maranhão",MT:"Mato Grosso",MS:"Mato Grosso do Sul",MG:"Minas Gerais",PA:"Pará",PB:"Paraíba",PR:"Paraná",PE:"Pernambuco",PI:"Piauí",RJ:"Rio de Janeiro",RN:"Rio Grande do Norte",RS:"Rio Grande do Sul",RO:"Rondônia",RR:"Roraima",SC:"Santa Catarina",SP:"São Paulo",SE:"Sergipe",TO:"Tocantins" };
 
 const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-const UF_BY_NAME: Record<string, string> = Object.fromEntries(Object.entries(UF).map(([k, v]) => [norm(v), k]));
+// Nomes como os serviços de IP mandam (às vezes em inglês, sem acento).
+const UF_BY_NAME: Record<string, string> = { ...Object.fromEntries(Object.entries(UF).map(([k, v]) => [norm(v), k])), "federal district": "DF", "distrito federal": "DF", "brasilia": "DF" };
 
 export type IpPlace = { city: string; uf: string; lat: number; lon: number };
 /** Lê a resposta do GeoJS (get.geojs.io/v1/ip/geo/{ip}.json). Só aceita Brasil com cidade, estado e coordenadas. */
@@ -48,6 +49,22 @@ export function parseGeoJs(raw: unknown): IpPlace | null {
   if (!city || !uf || !Number.isFinite(lat) || !Number.isFinite(lon) || (!lat && !lon)) return null;
   return { city, uf, lat, lon };
 }
+
+/** Monta o lugar a partir dos campos de qualquer serviço de IP. Só Brasil, com cidade, UF e coordenadas. */
+function placeFrom(country: unknown, city: unknown, region: unknown, lat: unknown, lon: unknown): IpPlace | null {
+  if (String(country ?? "").toUpperCase() !== "BR") return null;
+  const c = String(city ?? "").trim();
+  const r = String(region ?? "").trim();
+  const uf = r.length === 2 && UF[r.toUpperCase()] ? r.toUpperCase() : UF_BY_NAME[norm(r)] ?? "";
+  const la = Number(lat), lo = Number(lon);
+  if (!c || !uf || !Number.isFinite(la) || !Number.isFinite(lo) || (!la && !lo)) return null;
+  return { city: c, uf, lat: la, lon: lo };
+}
+const obj = (raw: unknown) => (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+/** ipwho.is */
+export const parseIpWho = (raw: unknown) => { const j = obj(raw); return j["success"] === false ? null : placeFrom(j["country_code"], j["city"], j["region_code"] || j["region"], j["latitude"], j["longitude"]); };
+/** ipapi.co/json */
+export const parseIpApiCo = (raw: unknown) => { const j = obj(raw); return j["error"] ? null : placeFrom(j["country_code"], j["city"], j["region_code"] || j["region"], j["latitude"], j["longitude"]); };
 
 /** IPs locais/privados não têm localização. */
 export const isPublicIp = (ip: string) => !!ip && !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc|fd|fe80|unknown)/i.test(ip);

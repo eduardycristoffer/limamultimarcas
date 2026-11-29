@@ -71,7 +71,7 @@ export function SalesToast() {
   if (off || !current || !p) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+68px)] left-3 z-40 md:bottom-6 md:left-6" role="status" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] left-3 z-40 md:bottom-6 md:left-6" role="status" aria-live="polite">
       <div key={burst} className="pointer-events-auto relative w-[min(340px,calc(100vw-24px))] animate-[toast-in_.45s_cubic-bezier(.2,.8,.2,1)]">
         <Confetti />
         <Link to="/moto/$slug" params={{ slug: p.slug }}

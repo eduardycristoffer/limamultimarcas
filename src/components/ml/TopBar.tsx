@@ -3,9 +3,8 @@ import { ArrowLeft, ChevronRight, MapPin, Search, Share2, Truck, X } from "lucid
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
-import { stores } from "@/config/store";
 import { useSettings } from "@/lib/api";
-import { useDeliveryLocation, useWhatsAppLink } from "@/lib/location";
+import { useDeliveryLocation, useLocating, useNearestStore, useWhatsAppLink } from "@/lib/location";
 import { cn } from "@/lib/utils";
 import { openLocationSheet } from "./LocationSheet";
 
@@ -86,6 +85,8 @@ export function TopBar({ variant = "home", initialQuery = "", shareTitle, promis
  */
 export function PromiseBar() {
   const loc = useDeliveryLocation();
+  const locating = useLocating();
+  const near = useNearestStore();
   const s = useSettings();
   const eta = s.delivery_estimate_text;
   const reach = !!loc && (loc.mode === "free" || loc.mode === "paid");
@@ -94,9 +95,9 @@ export function PromiseBar() {
       className="flex w-full items-center justify-center gap-2 bg-[oklch(0.52_0.21_28.11)] px-4 py-2 text-[13px] text-primary-foreground transition-colors hover:bg-[oklch(0.49_0.2_28.11)] md:text-[14px]">
       {reach ? <Truck className="h-4 w-4 shrink-0" aria-hidden /> : <MapPin className="h-4 w-4 shrink-0" aria-hidden />}
       <span className="min-w-0 truncate">
-        {!loc ? <>Entrega {eta} · <span className="underline underline-offset-2">informe seu CEP</span></>
-          : reach ? <>Chega {eta} em <strong className="font-semibold">{loc.city}</strong><span className="hidden sm:inline">{loc.mode === "free" ? " · frete grátis" : ""}</span></>
-          : <>{loc.city}: entrega a combinar · retire grátis em uma das {stores.length} lojas</>}
+        {!loc ? (locating ? <>Entrega {eta}</> : <>Entrega {eta} · <span className="underline underline-offset-2">informe seu CEP</span></>)
+          : reach ? <>Chega {eta} em <strong className="font-semibold">{loc.city}</strong><span className="hidden md:inline"> · loja mais perto: <strong className="font-semibold">{near.name}</strong></span></>
+          : <><strong className="font-semibold">{loc.city}</strong>: retire grátis na {near.name}<span className="hidden md:inline"> ({near.city} - {near.uf}) ou combine a entrega</span></>}
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
     </button>

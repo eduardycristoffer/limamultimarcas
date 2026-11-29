@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { CheckCircle2, Clock, Copy, CreditCard, HandCoins, Loader2, MapPin, Store, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { TopBar } from "@/components/ml/TopBar";
-import { BottomNav, SiteFooter } from "@/components/ml/Chrome";
+import { SiteFooter } from "@/components/ml/Chrome";
 import { moneyCents } from "@/components/ml/Price";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
 import { ExitOffer } from "@/components/ml/ExitOffer";
@@ -76,7 +76,6 @@ function OrderPage() {
         {order && t && <OrderView o={order} token={t} onChanged={() => setRefresh((n) => n + 1)} />}
       </main>
       <SiteFooter />
-      <BottomNav />
     </div>
   );
 }

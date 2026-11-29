@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { FreightMode } from "./order-rules";
 import type { ShippingQuote } from "./shipping";
 import { getVisitorLocation, locateByCoords, useSettings, waLink } from "./api";
-import { parseGeoJs } from "./shipping";
+import { parseGeoJs, parseIpApiCo, parseIpWho, type IpPlace } from "./shipping";
 import { getStore, mainStore, type GroupStore } from "@/config/store";
 
 export type DeliveryLocation = {
@@ -37,29 +37,52 @@ export function locationFromQuote(q: ShippingQuote): DeliveryLocation {
   };
 }
 
-/** Chamado uma vez no navegador: recupera a escolha salva ou pergunta ao servidor a cidade do IP. */
+/** Procurando a cidade pelo IP agora (para não pedir o CEP antes da hora). */
+let locating = false;
+const setLocating = (v: boolean) => { locating = v; notify(); };
+
+/** Chamado uma vez no navegador: recupera a escolha salva ou descobre a cidade pelo IP. */
 export function startDeliveryLocation() {
   if (started || typeof window === "undefined") return;
   started = true;
   current = read();
   notify();
   if (current) return;
+  setLocating(true);
   getVisitorLocation()
     .catch(() => null)
     .then(async (l) => l ?? (await locationFromBrowser()))
     .then((l) => { if (l && !current) setDeliveryLocation({ source: "ip", ...l }); })
-    .catch(() => { /* sem localização: o cliente informa o CEP */ });
+    .catch(() => { /* sem localização: o cliente informa o CEP */ })
+    .finally(() => setLocating(false));
 }
 
-/** Plano B: o próprio navegador consulta o GeoJS (cidade aproximada pelo IP) e o servidor acha a loja. */
+/**
+ * Plano B: o próprio navegador pergunta a cidade aproximada a vários serviços de IP ao mesmo tempo
+ * (o primeiro que responder vale; bloqueador de anúncio costuma barrar um ou outro) e o servidor acha a loja.
+ */
+const IP_SERVICES: [string, (raw: unknown) => IpPlace | null][] = [
+  ["https://get.geojs.io/v1/ip/geo.json", parseGeoJs],
+  ["https://ipwho.is/?fields=success,country_code,city,region,region_code,latitude,longitude", parseIpWho],
+  ["https://ipapi.co/json/", parseIpApiCo],
+];
 async function locationFromBrowser() {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 3000);
+  const timer = setTimeout(() => ctl.abort(), 4000);
   try {
-    const r = await fetch("https://get.geojs.io/v1/ip/geo.json", { signal: ctl.signal });
-    const place = r.ok ? parseGeoJs(await r.json()) : null;
-    return place ? await locateByCoords(place) : null;
+    const place = await Promise.any(IP_SERVICES.map(async ([url, parse]) => {
+      const r = await fetch(url, { signal: ctl.signal });
+      const p = r.ok ? parse(await r.json()) : null;
+      if (!p) throw new Error("sem cidade");
+      return p;
+    }));
+    ctl.abort();
+    return await locateByCoords(place);
   } catch { return null; } finally { clearTimeout(timer); }
+}
+
+export function useLocating(): boolean {
+  return useSyncExternalStore(subscribe, () => locating, () => false);
 }
 
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TopBar } from "@/components/ml/TopBar";
-import { BottomNav, SiteFooter } from "@/components/ml/Chrome";
+import { SiteFooter } from "@/components/ml/Chrome";
 import { setConsent } from "@/lib/meta-pixel";
 import { mainStore, store, storeAddressLine } from "@/config/store";
 import { catalogQuery, settingsQuery } from "@/lib/api";
@@ -29,14 +29,13 @@ function Privacy() {
           <h1 className="text-[22px] font-normal">Privacidade</h1>
           <section><h2 className="font-semibold">Dados do pedido</h2><p>Nome, CPF, e-mail, celular e endereço são usados só para registrar o pedido, gerar o pagamento e combinar a entrega com você.</p></section>
           <section><h2 className="font-semibold">Pagamentos</h2><p>O Pix e o cartão são processados pelo Asaas. Não guardamos dados de cartão.</p></section>
-          <section><h2 className="font-semibold">Localização</h2><p>Para sugerir a loja mais perto e a cidade de entrega, usamos a localização aproximada do seu acesso: a que o provedor de hospedagem informa ou, quando ele não informa, uma consulta do seu IP ao serviço GeoJS. Não guardamos seu IP para isso. O CEP que você digita fica salvo só neste aparelho.</p></section>
+          <section><h2 className="font-semibold">Localização</h2><p>Para sugerir a loja mais perto e a cidade de entrega, usamos a localização aproximada do seu acesso: a que o provedor de hospedagem informa ou, quando ele não informa, uma consulta do seu IP a serviços de localização (GeoJS, ipwho.is ou ipapi.co). Não guardamos seu IP para isso. O CEP que você digita fica salvo só neste aparelho.</p></section>
           <section><h2 className="font-semibold">Cookies de anúncios</h2><p>Se você aceitar, usamos o Pixel da Meta (Facebook/Instagram) para medir nossos anúncios. Sem o seu aceite, ele não é carregado.</p>
             <button type="button" onClick={() => setConsent("denied")} className="mt-2 text-link">Recusar cookies de anúncios</button></section>
           <section><h2 className="font-semibold">Contato</h2><p>{store.name} · {mainStore.name}, {storeAddressLine(mainStore)}.</p></section>
         </article>
       </main>
       <SiteFooter />
-      <BottomNav />
     </div>
   );
 }

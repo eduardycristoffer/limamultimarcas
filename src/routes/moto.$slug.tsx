@@ -3,7 +3,7 @@ import { ColorPicker, pickColor } from "@/components/ml/ColorPicker";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, CreditCard, HandCoins, QrCode, ShieldCheck, Star, Store, Truck } from "lucide-react";
 import { TopBar } from "@/components/ml/TopBar";
-import { BottomNav, HotBadge, OfficialStore, SiteFooter } from "@/components/ml/Chrome";
+import { HotBadge, OfficialStore, SiteFooter } from "@/components/ml/Chrome";
 import { MediaGallery } from "@/components/ml/MediaGallery";
 import { PaymentSheet } from "@/components/ml/PaymentSheet";
 import { Price, moneyCents } from "@/components/ml/Price";
@@ -85,6 +85,7 @@ function ProductPage() {
   const color = pickColor(p, cor);
   const setColor = (c: ProductColor) => navigate({ to: "/moto/$slug", params: { slug: p.slug }, search: { cor: c.name }, replace: true, resetScroll: false });
   const near = useNearestStore();
+  const [qty, setQty] = useState(1);
   const others = products.filter((o) => o.slug !== p.slug);
   useEffect(() => { track("ViewContent", { content_ids: [p.slug], content_type: "product", content_name: p.name, value: p.price / 100, currency: "BRL" }); }, [p.slug, p.name, p.price]);
 
@@ -98,7 +99,7 @@ function ProductPage() {
         {/* Tablet: foto em cima e compra embaixo. Duas colunas só a partir de 1024 px. */}
         <div className="bg-card md:mt-3 md:rounded-[28px] md:p-8 md:shadow-[var(--shadow-card)] lg:grid lg:grid-cols-[1fr_400px] lg:gap-12">
           <div className="min-w-0 md:mx-auto md:max-w-xl lg:max-w-none"><MediaGallery p={p} color={color} /></div>
-          <BuyColumn p={p} color={color} onColor={setColor} />
+          <BuyColumn p={p} color={color} onColor={setColor} qty={qty} setQty={setQty} />
         </div>
 
         {others.length > 0 && (
@@ -150,17 +151,41 @@ function ProductPage() {
       </main>
       <SiteFooter />
       <SalesToast />
-      <BottomNav />
+      <BuyBar p={p} color={color} qty={qty} />
     </div>
   );
 }
 
-function BuyColumn({ p, color, onColor }: { p: LiveProduct; color: ProductColor | null; onColor: (c: ProductColor) => void }) {
+/** Celular: barra fixa de compra no rodapé da página da moto (os atalhos do app ficam só na página inicial). */
+function BuyBar({ p, color, qty }: { p: LiveProduct; color: ProductColor | null; qty: number }) {
+  const s = useSettings();
+  const navigate = useNavigate();
+  const max = cardPlan(p, s).at(-1);
+  const deposit = depositFor(p.price, s.deposit_cents);
+  const codOn = s.cod_enabled && (deposit === 0 || s.deposit_available);
+  const buy = (pay?: "cod") => { setBuyIntent({ slug: p.slug, quantity: qty, color: color?.name, pay }); navigate({ to: "/checkout" }); };
+  return (
+    <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-card/90 backdrop-blur-xl backdrop-saturate-150 md:hidden">
+      <div className="flex items-center gap-3 px-4 py-2.5">
+        <div className="min-w-0 flex-1">
+          <p className="text-[19px] font-semibold leading-tight tracking-tight">{moneyCents(p.price)} <span className="text-[12px] font-normal text-muted-foreground">à vista</span></p>
+          {p.stock > 0 && codOn ? (
+            <button type="button" onClick={() => buy("cod")} className="flex items-center text-[13px] font-semibold text-primary">ou pague na entrega<ChevronRight className="h-3.5 w-3.5" aria-hidden /></button>
+          ) : max && max.n > 1 ? <p className="truncate text-[12px] text-muted-foreground">ou {max.n}x de {moneyCents(max.perCents)}</p> : null}
+        </div>
+        {p.stock > 0
+          ? <button type="button" onClick={() => buy()} className="h-12 shrink-0 rounded-full bg-primary px-8 text-[16px] font-semibold text-primary-foreground transition-colors active:bg-primary-hover">Comprar</button>
+          : <span className="shrink-0 rounded-full bg-surface px-5 py-3 text-[14px] font-semibold text-muted-foreground">Sem estoque</span>}
+      </div>
+    </div>
+  );
+}
+
+function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: ProductColor | null; onColor: (c: ProductColor) => void; qty: number; setQty: (n: number) => void }) {
   const s = useSettings();
   const loc = useDeliveryLocation();
   const near = useNearestStore();
   const navigate = useNavigate();
-  const [qty, setQty] = useState(1);
   const plan = cardPlan(p, s);
   const max = plan[plan.length - 1];
   const deposit = depositFor(p.price, s.deposit_cents);

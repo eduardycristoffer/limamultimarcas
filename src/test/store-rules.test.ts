@@ -73,3 +73,16 @@ describe("formatos", () => {
   it("CPF com dígito errado é recusado", () => { expect(isValidCpf("529.982.247-25")).toBe(true); expect(isValidCpf("529.982.247-24")).toBe(false); });
   it("preço em reais", () => expect(money(799000).replace(/\s/g, " ")).toBe("R$ 7.990"));
 });
+
+import { parseGeoJs as geo, parseIpApiCo, parseIpWho } from "@/lib/shipping";
+describe("cidade pelo IP (vários serviços)", () => {
+  it("GeoJS com o estado em inglês (Distrito Federal)", () => {
+    expect(geo({ country_code: "BR", city: "Brasília", region: "Federal District", latitude: "-15.77", longitude: "-47.92" })).toEqual({ city: "Brasília", uf: "DF", lat: -15.77, lon: -47.92 });
+  });
+  it("ipwho.is e ipapi.co com a sigla do estado", () => {
+    expect(parseIpWho({ success: true, country_code: "BR", city: "Goiania", region_code: "GO", latitude: -16.67, longitude: -49.25 })).toEqual({ city: "Goiania", uf: "GO", lat: -16.67, lon: -49.25 });
+    expect(parseIpApiCo({ country_code: "BR", city: "Montes Claros", region_code: "MG", latitude: -16.73, longitude: -43.86 })?.uf).toBe("MG");
+    expect(parseIpWho({ success: false })).toBeNull();
+    expect(parseIpApiCo({ country_code: "US", city: "Austin", region_code: "TX", latitude: 30, longitude: -97 })).toBeNull();
+  });
+});
