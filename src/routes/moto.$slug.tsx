@@ -22,6 +22,7 @@ import { placeLabel, useDeliveryLocation, useNearestStore, useWhatsAppLink } fro
 import { setBuyIntent } from "@/lib/checkout-store";
 import { track } from "@/lib/meta-pixel";
 import { money, orList, payMethodsText } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/moto/$slug")({
   validateSearch: (s: Record<string, unknown>): { cor?: string | undefined } => ({ cor: typeof s["cor"] === "string" && s["cor"] ? s["cor"].slice(0, 40) : undefined }),
@@ -311,36 +312,85 @@ function Stars({ value, size = "h-3.5 w-3.5" }: { value: number; size?: string }
   );
 }
 
-/** "Opiniões do produto": compradores do mesmo modelo em outras lojas, deixando claro que não são clientes da Lima. */
+/**
+ * "Opiniões do produto": compradores do mesmo modelo em outras lojas, deixando claro que não são clientes da Lima.
+ * Mostra a nota, quantas avaliações há em cada estrela e TODAS as opiniões com comentário ou foto,
+ * cada uma com as suas próprias fotos. Embaixo, a conta que explica o total.
+ */
 function Reviews({ r, name }: { r: MarketplaceReviews; name: string }) {
+  type Filter = "todas" | "fotos" | 1 | 2 | 3 | 4 | 5;
+  const [filter, setFilter] = useState<Filter>("todas");
+  const [all, setAll] = useState(false);
+  const PAGE = 5;
+  const withPhotos = r.comments.filter((c) => (c.photos?.length ?? 0) > 0).length;
+  const list = r.comments.filter((c) => (filter === "todas" ? true : filter === "fotos" ? (c.photos?.length ?? 0) > 0 : c.stars === filter));
+  const shown = all ? list : list.slice(0, PAGE);
+  const onlyStars = Math.max(0, r.total - r.comments.length - r.aboutSeller);
+  const pick = (f: Filter) => { setFilter(f); setAll(false); };
+  const chip = (f: Filter, label: string, n: number) => (
+    <button key={String(f)} type="button" onClick={() => pick(f)} aria-pressed={filter === f}
+      className={cn("h-9 shrink-0 rounded-full border px-3.5 text-[13px] transition-colors", filter === f ? "border-foreground bg-foreground text-background" : "border-black/10 bg-card hover:border-black/25")}>
+      {label} <span className={filter === f ? "opacity-80" : "text-muted-foreground"}>({n})</span>
+    </button>
+  );
   return (
     <section id="opinioes" className="surface mx-3 mt-3 scroll-mt-28 px-5 py-6 md:mx-0 md:mt-4 md:rounded-[28px] md:px-8 md:py-8">
       <h2 className="headline text-[24px] md:text-[30px]">Opiniões do produto</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">
-        Opiniões e fotos de quem comprou a {name} em outras lojas. Não são avaliações de clientes da Lima. Nota conferida em {r.checkedAt}.
+        Opiniões e fotos de quem comprou a {name} em outras lojas. Não são avaliações de clientes da Lima. Conferido em {r.checkedAt}.
       </p>
-      <div className="mt-4 grid gap-6 md:grid-cols-[220px_1fr]">
+
+      <div className="mt-5 grid gap-8 md:grid-cols-[240px_1fr]">
         <div>
           <p className="headline text-[56px] leading-none">{r.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</p>
           <div className="mt-2"><Stars value={r.rating} size="h-5 w-5" /></div>
-          <p className="mt-1 text-[13px] text-muted-foreground">{r.total} avaliações do modelo</p>
-          {r.photos && r.photos.length > 0 && (
-            <div className="mt-5">
-              <p className="mb-2 text-[14px] font-semibold">Fotos de compradores</p>
-              <ReviewPhotos photos={r.photos} max={6} thumb="h-[72px] w-[72px]" />
-            </div>
-          )}
+          <p className="mt-1 text-[13px] text-muted-foreground">{r.total} avaliações</p>
+          <ul className="mt-4 space-y-1.5" aria-label="Avaliações por estrela">
+            {r.histogram.map((n, i) => {
+              const star = (5 - i) as 1 | 2 | 3 | 4 | 5;
+              const has = r.comments.some((c) => c.stars === star);
+              return (
+                <li key={star}>
+                  <button type="button" disabled={!has} onClick={() => pick(star)} aria-label={`${n} avaliações com ${star} estrelas`}
+                    className={cn("flex w-full items-center gap-2 text-[13px] disabled:cursor-default", filter === star && "font-semibold")}>
+                    <span className="w-3 text-right">{star}</span><Star className="h-3.5 w-3.5 fill-hot text-hot" aria-hidden />
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><span className="block h-full rounded-full bg-foreground/70" style={{ width: `${r.total ? (n / r.total) * 100 : 0}%` }} /></span>
+                    <span className="w-6 text-right text-muted-foreground">{n}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <ul className="space-y-5">
-          {r.comments.map((c, i) => (
-            <li key={i} className="border-b border-line pb-4 last:border-0">
-              <div className="flex items-center justify-between gap-3"><Stars value={c.stars} /><span className="text-[12px] text-muted-foreground">{c.when}</span></div>
-              {c.text && <p className="mt-2 text-[15px]">{c.text}</p>}
-              {c.photos && c.photos.length > 0 && <ReviewPhotos photos={c.photos} className="mt-2" thumb="h-16 w-16" />}
-              <p className="mt-1.5 text-[12px] text-muted-foreground">Comprador do modelo</p>
-            </li>
-          ))}
-        </ul>
+
+        <div className="min-w-0">
+          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            {chip("todas", "Todas", r.comments.length)}
+            {withPhotos > 0 && chip("fotos", "Com fotos", withPhotos)}
+            {([5, 4, 3, 2, 1] as const).map((st) => { const n = r.comments.filter((c) => c.stars === st).length; return n > 0 ? chip(st, `${st} ★`, n) : null; })}
+          </div>
+
+          <ul className="mt-2 divide-y divide-black/5">
+            {shown.map((c, i) => (
+              <li key={`${filter}-${i}`} className="py-4">
+                <div className="flex items-center justify-between gap-3"><Stars value={c.stars} /><span className="text-[12px] text-muted-foreground">{c.when}</span></div>
+                {c.text ? <p className="mt-2 text-[15px] leading-relaxed">{c.text}</p> : <p className="mt-2 text-[14px] text-muted-foreground">Deu {c.stars} {c.stars === 1 ? "estrela" : "estrelas"} e enviou {c.photos?.length === 1 ? "esta foto" : "estas fotos"}.</p>}
+                {c.photos && c.photos.length > 0 && <ReviewPhotos photos={c.photos} className="mt-3" thumb="h-20 w-20" />}
+                <p className="mt-2 text-[12px] text-muted-foreground">Comprador do modelo</p>
+              </li>
+            ))}
+          </ul>
+          {!all && list.length > PAGE && (
+            <button type="button" onClick={() => setAll(true)} className="mt-1 h-11 w-full rounded-full border border-black/10 text-[15px] font-medium hover:bg-surface">
+              Ver todas as {list.length} opiniões
+            </button>
+          )}
+          <p className="mt-4 rounded-2xl bg-surface p-4 text-[12px] leading-relaxed text-muted-foreground">
+            {r.total} avaliações no total: {r.comments.length} com comentário ou foto aparecem aqui
+            {onlyStars > 0 && <>; {onlyStars} deram só a nota</>}
+            {r.aboutSeller > 0 && <>; {r.aboutSeller} falavam só do atendimento e da entrega da loja que vendeu e ficaram de fora</>}.
+          </p>
+        </div>
       </div>
     </section>
   );
