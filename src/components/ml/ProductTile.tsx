@@ -25,7 +25,7 @@ export function ProductTile({ p, rail = false }: { p: LiveProduct; rail?: boolea
         <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight sm:text-[17px]">{p.name}</h3>
         <ColorDots p={p} className="mt-1.5" />
         {p.reviews && (
-          <p className="mt-1 flex items-center gap-1 text-[12px] text-muted-foreground" aria-label={`Nota ${p.reviews.rating} no ${p.reviews.source}, ${p.reviews.total} avaliações`}>
+          <p className="mt-1 flex items-center gap-1 text-[12px] text-muted-foreground" aria-label={`Nota ${p.reviews.rating} do modelo, ${p.reviews.total} avaliações`}>
             <span className="text-hot" aria-hidden>★</span><span className="text-foreground">{p.reviews.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span>({p.reviews.total})
           </p>
         )}

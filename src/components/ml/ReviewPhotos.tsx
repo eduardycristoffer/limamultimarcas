@@ -4,10 +4,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils";
 
 /**
- * Miniaturas das fotos que compradores enviaram nas opiniões do Mercado Livre.
+ * Miniaturas das fotos que compradores do modelo enviaram nas opiniões.
  * Tocar abre a foto grande, com setas para passar as outras.
  */
-export function ReviewPhotos({ photos, max = photos.length, className, thumb = "h-20 w-20", label = "Foto de comprador no Mercado Livre" }: {
+export function ReviewPhotos({ photos, max = photos.length, className, thumb = "h-20 w-20", label = "Foto de comprador" }: {
   photos: string[]; max?: number; className?: string; thumb?: string; label?: string;
 }) {
   const [open, setOpen] = useState<number | null>(null);

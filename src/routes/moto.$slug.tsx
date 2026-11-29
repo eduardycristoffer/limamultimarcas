@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { ColorPicker, pickColor } from "@/components/ml/ColorPicker";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, CreditCard, ExternalLink, HandCoins, QrCode, ShieldCheck, Star, Store, Truck } from "lucide-react";
+import { ChevronDown, ChevronRight, CreditCard, HandCoins, QrCode, ShieldCheck, Star, Store, Truck } from "lucide-react";
 import { TopBar } from "@/components/ml/TopBar";
 import { BottomNav, HotBadge, OfficialStore, SiteFooter } from "@/components/ml/Chrome";
 import { MediaGallery } from "@/components/ml/MediaGallery";
@@ -177,7 +177,7 @@ function BuyColumn({ p, color, onColor }: { p: LiveProduct; color: ProductColor 
         <a href="#opinioes" className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
           <span className="font-medium text-foreground">{p.reviews.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span>
           <Stars value={p.reviews.rating} />
-          <span>({p.reviews.total}) no {p.reviews.source}</span>
+          <span>({p.reviews.total} avaliações do modelo)</span>
         </a>
       )}
       {p.reviews?.photos && p.reviews.photos.length > 0 && (
@@ -318,22 +318,19 @@ function Stars({ value, size = "h-3.5 w-3.5" }: { value: number; size?: string }
   );
 }
 
-/** "Opiniões do produto" no formato do Mercado Livre, deixando claro que vêm do ML e não da Lima. */
+/** "Opiniões do produto": compradores do mesmo modelo em outras lojas, deixando claro que não são clientes da Lima. */
 function Reviews({ r, name }: { r: MarketplaceReviews; name: string }) {
   return (
     <section id="opinioes" className="surface mx-3 mt-3 scroll-mt-28 px-5 py-6 md:mx-0 md:mt-4 md:rounded-[28px] md:px-8 md:py-8">
       <h2 className="headline text-[24px] md:text-[30px]">Opiniões do produto</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">
-        Opiniões e fotos de compradores da {name} no {r.source}, de várias lojas. Não são avaliações da Lima. Nota conferida em {r.checkedAt}.
+        Opiniões e fotos de quem comprou a {name} em outras lojas. Não são avaliações de clientes da Lima. Nota conferida em {r.checkedAt}.
       </p>
       <div className="mt-4 grid gap-6 md:grid-cols-[220px_1fr]">
         <div>
           <p className="headline text-[56px] leading-none">{r.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</p>
           <div className="mt-2"><Stars value={r.rating} size="h-5 w-5" /></div>
-          <p className="mt-1 text-[13px] text-muted-foreground">{r.total} avaliações no {r.source}</p>
-          <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-[14px] text-link hover:underline">
-            Ver todas no {r.source}<ExternalLink className="h-3.5 w-3.5" aria-hidden />
-          </a>
+          <p className="mt-1 text-[13px] text-muted-foreground">{r.total} avaliações do modelo</p>
           {r.photos && r.photos.length > 0 && (
             <div className="mt-5">
               <p className="mb-2 text-[14px] font-semibold">Fotos de compradores</p>
@@ -347,7 +344,7 @@ function Reviews({ r, name }: { r: MarketplaceReviews; name: string }) {
               <div className="flex items-center justify-between gap-3"><Stars value={c.stars} /><span className="text-[12px] text-muted-foreground">{c.when}</span></div>
               {c.text && <p className="mt-2 text-[15px]">{c.text}</p>}
               {c.photos && c.photos.length > 0 && <ReviewPhotos photos={c.photos} className="mt-2" thumb="h-16 w-16" />}
-              <p className="mt-1.5 text-[12px] text-muted-foreground">Comprador no {r.source}</p>
+              <p className="mt-1.5 text-[12px] text-muted-foreground">Comprador do modelo</p>
             </li>
           ))}
         </ul>
