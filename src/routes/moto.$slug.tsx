@@ -180,13 +180,6 @@ function BuyColumn({ p, color, onColor }: { p: LiveProduct; color: ProductColor 
           <span>({p.reviews.total} avaliações do modelo)</span>
         </a>
       )}
-      {p.reviews?.photos && p.reviews.photos.length > 0 && (
-        <div className="mt-3">
-          <p className="mb-1.5 text-[13px] text-muted-foreground">Fotos de quem comprou</p>
-          <ReviewPhotos photos={p.reviews.photos} max={5} thumb="h-14 w-14" />
-        </div>
-      )}
-
       <div className="mt-6">
         <p className="flex flex-wrap items-baseline gap-x-2"><Price cents={p.price} size="xl" /><span className="text-[15px] text-muted-foreground">à vista</span></p>
         {max && max.n > 1 && <p className="mt-2 text-[16px]">ou {max.n}x de {moneyCents(max.perCents)}</p>}
