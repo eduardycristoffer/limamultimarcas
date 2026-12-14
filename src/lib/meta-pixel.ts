@@ -20,6 +20,7 @@ export function getConsent(): Consent | null {
 export function setConsent(c: Consent) {
   consent = c;
   try { localStorage.setItem(KEY, c); } catch { /* sem armazenamento */ }
+  if (c === "denied") pending = [];
   subs.forEach((f) => f());
 }
 export function useConsent(): Consent | null | undefined {
@@ -27,6 +28,13 @@ export function useConsent(): Consent | null | undefined {
 }
 
 let loadedId: string | null = null;
+/**
+ * Eventos que aconteceram antes de o Pixel carregar (quem chega do anúncio direto na página da moto,
+ * ou ainda não respondeu ao aviso de cookies). Ficam só na memória: vão para a Meta se o cliente
+ * aceitar e são descartados se recusar.
+ */
+let pending: { event: string; params: Record<string, unknown>; eventId?: string }[] = [];
+const MAX_PENDING = 20;
 
 /** Injeta o script oficial do Pixel (connect.facebook.net) e registra o PageView. */
 export function loadPixel(pixelId: string) {
@@ -42,10 +50,18 @@ export function loadPixel(pixelId: string) {
   window.fbq("init", pixelId);
   window.fbq("track", "PageView");
   loadedId = pixelId;
+  const queued = pending;
+  pending = [];
+  queued.forEach((e) => track(e.event, e.params, e.eventId));
 }
 
 export function track(event: string, params: Record<string, unknown> = {}, eventId?: string) {
-  if (!loadedId || !window.fbq) return;
+  if (typeof window === "undefined") return;
+  if (!loadedId || !window.fbq) {
+    // O PageView de entrada já é enviado por loadPixel.
+    if (event !== "PageView" && getConsent() !== "denied" && pending.length < MAX_PENDING) pending.push({ event, params, ...(eventId ? { eventId } : {}) });
+    return;
+  }
   if (eventId) window.fbq("track", event, params, { eventID: eventId });
   else window.fbq("track", event, params);
 }
