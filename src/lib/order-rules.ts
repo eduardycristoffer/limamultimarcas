@@ -1,5 +1,6 @@
 // Regras puras (sem I/O) usadas pelo servidor e pela tela, testadas em src/test.
 import { breakEvenRates } from "./card-costs";
+import { money } from "./format";
 export type ShippingSettings = {
   free_shipping_radius_km: number;
   road_factor: number;
@@ -8,12 +9,20 @@ export type ShippingSettings = {
 };
 export type FreightMode = "free" | "paid" | "arrange" | "unknown";
 
+/**
+ * Frete da entrega. `roadKm` = km por estrada do galpão (Montes Claros) até o cliente.
+ * Até o raio é grátis; passando dele, cobra todos os km rodados, ida e volta.
+ */
 export function freightFor(roadKm: number | null, s: ShippingSettings): { mode: FreightMode; freightCents: number | null } {
   if (roadKm == null || !Number.isFinite(roadKm)) return { mode: "unknown", freightCents: null };
   if (roadKm <= s.free_shipping_radius_km) return { mode: "free", freightCents: 0 };
-  if (s.extra_km_price_cents != null) return { mode: "paid", freightCents: Math.round((roadKm - s.free_shipping_radius_km) * s.extra_km_price_cents) };
+  if (s.extra_km_price_cents != null) return { mode: "paid", freightCents: Math.round(roadKm * 2 * s.extra_km_price_cents) };
   return { mode: "arrange", freightCents: null };
 }
+
+/** Como explicar ao cliente o que acontece fora do raio de frete grátis. */
+export const freightBeyondText = (perKmCents: number | null) =>
+  perKmCents != null ? `o frete é de ${money(perKmCents)} por km rodado, ida e volta, saindo de Montes Claros` : "o frete é combinado com a loja";
 
 /** `cartao_vega` só existe em pedidos antigos; os novos usam `cartao` (Asaas). */
 export type PaymentMethod = "pix" | "cartao" | "pagar_na_entrega" | "pagar_na_loja";
@@ -24,7 +33,7 @@ export type PaymentContext = {
   delivery: "full" | "pickup";
   distanceKm: number | null;
   payOnDeliveryMaxKm: number;
-  /** Sinal cobrado no Pix para "pague na entrega/na loja". 0 = sem sinal. */
+  /** Sinal cobrado no Pix para "pague na entrega". 0 = sem sinal. Retirada na loja nunca tem sinal. */
   depositCents?: number;
 };
 export type PaymentAvailability = Record<PaymentMethod, { ok: boolean; reason?: string }>;
@@ -41,13 +50,14 @@ export function paymentAvailability(c: PaymentContext): PaymentAvailability {
       : !depositReady ? { ok: false, reason: "Indisponível no momento" }
       : { ok: true },
     pagar_na_loja: !c.codEnabled || c.delivery !== "pickup" ? { ok: false, reason: "Só para retirada na loja" }
-      : !depositReady ? { ok: false, reason: "Indisponível no momento" }
       : { ok: true },
   };
 }
 
 /** Sinal efetivo de um pedido (nunca maior que o total). */
 export const depositFor = (totalCents: number, depositCents: number) => Math.max(0, Math.min(totalCents, Math.round(depositCents)));
+/** Sinal conforme a forma de receber: só quem recebe em casa paga antes. */
+export const depositForDelivery = (delivery: string, totalCents: number, depositCents: number) => (delivery === "pickup" ? 0 : depositFor(totalCents, depositCents));
 
 export type OrderStatus = "aguardando_sinal" | "aguardando_pagamento" | "pago" | "recusado" | "expirado" | "estornado" | "aguardando_entrega" | "aguardando_retirada" | "entregue" | "cancelado";
 

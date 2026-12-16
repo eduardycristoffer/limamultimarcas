@@ -19,7 +19,7 @@ import { googleReviews, googleReviewsCheckedAt } from "@/data/google-reviews";
 import { store, storeAddressLine, storeMapsUrl } from "@/config/store";
 import { cardPlan, catalogQuery, mergeCatalog, settingsQuery, useProducts, useSettings, type LiveProduct } from "@/lib/api";
 import type { MarketplaceReviews, ProductColor } from "@/data/products";
-import { depositFor } from "@/lib/order-rules";
+import { depositFor, freightBeyondText } from "@/lib/order-rules";
 import { placeLabel, useDeliveryLocation, useNearestStore, useWhatsAppLink } from "@/lib/location";
 import { setBuyIntent } from "@/lib/checkout-store";
 import { track } from "@/lib/meta-pixel";
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/moto/$slug")({
     if (!base || !loaderData) return { meta: [{ title: "Moto não encontrada — Lima Multimarcas" }, { name: "robots", content: "noindex" }] };
     const p = { ...base, price: loaderData.price, stock: loaderData.stock };
     const title = `${p.title} | Lima Multimarcas`;
-    const desc = `${p.name} por ${money(p.price)} à vista. ${p.highlights.join(", ")}. Frete grátis até ${loaderData.radius} km de uma das lojas do grupo e pague na entrega.`;
+    const desc = `${p.name} por ${money(p.price)} à vista. ${p.highlights.join(", ")}. Frete grátis até ${loaderData.radius} km de Montes Claros e pague na entrega.`;
     const abs = (path: string) => (loaderData.site ? `${loaderData.site}${path}` : path);
     return {
       meta: [
@@ -241,11 +241,11 @@ function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: 
         <div className="flex gap-3 p-4">
           <Truck className="mt-0.5 h-5 w-5 shrink-0 text-foreground/70" strokeWidth={1.75} aria-hidden />
           <div className="min-w-0 text-[15px]">
-            {!loc ? (<><p className="font-semibold">Entrega {s.delivery_estimate_text}</p><p className="text-[14px] text-muted-foreground">Frete grátis até {s.free_shipping_radius_km} km da loja mais perto.</p>{change("Calcular pelo CEP")}</>)
+            {!loc ? (<><p className="font-semibold">Entrega {s.delivery_estimate_text}</p><p className="text-[14px] text-muted-foreground">Frete grátis até {s.free_shipping_radius_km} km de Montes Claros.</p>{change("Calcular pelo CEP")}</>)
               : reach ? (<>
                 <p className="font-semibold">Chega {s.delivery_estimate_text} em {loc.city}</p>
                 <p className="text-[14px] text-muted-foreground">
-                  {loc.mode === "free" ? <span className="font-semibold text-success-strong">Frete grátis</span> : <>Frete: {moneyCents(Math.max(0, Math.round(((loc.distanceKm ?? 0) - s.free_shipping_radius_km) * (s.extra_km_price_cents ?? 0))))}</>}
+                  {loc.mode === "free" ? <span className="font-semibold text-success-strong">Frete grátis</span> : <>Frete: {moneyCents(loc.freightCents ?? 0)}</>}
                   {" · "}{loc.source === "cep" && loc.street ? `${loc.street}, ` : ""}{placeLabel(loc)}{loc.source === "ip" ? " (aproximado)" : ""}
                 </p>
                 {change(loc.source === "ip" ? "Confirmar pelo CEP" : "Alterar endereço")}
@@ -286,7 +286,7 @@ function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: 
         <li className="flex gap-3"><Store className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><OfficialStore /> · loja mais perto: {near.name}</span></li>
         {(s.pix_available || s.card_enabled) && <li className="flex gap-3"><ShieldCheck className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><span className="font-medium text-foreground">Compra segura.</span> Pix e cartão processados pelo Asaas, em nome da loja.</span></li>}
         {codOn && <li className="flex gap-3"><HandCoins className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><span className="font-medium text-foreground">Pague na entrega.</span> {deposit > 0 ? `Só ${moneyCents(deposit)} de sinal agora, o resto quando receber.` : "Você só paga quando receber."}</span></li>}
-        <li className="flex gap-3"><Truck className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><span className="font-medium text-foreground">Entrega {s.delivery_estimate_text}.</span> Frete grátis até {s.free_shipping_radius_km} km de uma das lojas do grupo.</span></li>
+        <li className="flex gap-3"><Truck className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden /><span><span className="font-medium text-foreground">Entrega {s.delivery_estimate_text}.</span> Frete grátis até {s.free_shipping_radius_km} km de Montes Claros.</span></li>
       </ul>
     </div>
   );
@@ -312,7 +312,7 @@ function HowToBuy({ p }: { p: LiveProduct }) {
               <Step n={3}>A loja mais perto de você entra em contato para combinar o dia da entrega.</Step>
               <Step n={4}>Receba a moto e pague o restante{deposit > 0 ? <> (<strong>{moneyCents(p.price - deposit)}</strong>)</> : null} em {orList(s.cod_methods)}.</Step>
             </ol>
-            <p className="mt-2 text-[13px] text-muted-foreground">Válido para entregas até {s.pay_on_delivery_max_km} km de uma das lojas do grupo. Retirando na loja, funciona do mesmo jeito.</p>
+            <p className="mt-2 text-[13px] text-muted-foreground">Válido para entregas até {s.pay_on_delivery_max_km} km de uma das lojas do grupo. Retirando na loja não tem sinal: você paga quando retirar.</p>
           </div>
         )}
         {s.pix_available && (
@@ -473,8 +473,8 @@ function Faqs({ p }: { p: LiveProduct }) {
   const near = useNearestStore();
   const deposit = depositFor(p.price, s.deposit_cents);
   const items = [
-    { q: "Entregam na minha cidade?", a: `Entregamos ${s.delivery_estimate_text}, com frete grátis até ${s.free_shipping_radius_km} km de qualquer loja do grupo (MG, GO e BA). Mais longe, o frete é combinado com a loja. Informe seu CEP para conferir.` },
-    { q: "Como funciona o pague na entrega?", a: deposit > 0 ? `Você paga ${moneyCents(deposit)} de sinal no Pix para reservar e o restante quando a moto chegar. O sinal é descontado do total.` : "Você paga quando a moto chegar." },
+    { q: "Entregam na minha cidade?", a: `Entregamos ${s.delivery_estimate_text}, com frete grátis até ${s.free_shipping_radius_km} km de Montes Claros. Mais longe, ${freightBeyondText(s.extra_km_price_cents)}. Informe seu CEP para ver o valor.` },
+    { q: "Como funciona o pague na entrega?", a: deposit > 0 ? `Você paga ${moneyCents(deposit)} de sinal no Pix para reservar e o restante quando a moto chegar. O sinal é descontado do total. Retirando na loja não tem sinal.` : "Você paga quando a moto chegar." },
     { q: "Posso retirar na loja?", a: `Sim, sem custo, em qualquer loja do grupo. A mais perto de você é a ${near.name}, em ${storeAddressLine(near)}.` },
     { q: "O preço anunciado é à vista?", a: `Sim. ${moneyCents(p.price)} é o valor à vista. No cartão, você parcela em até ${s.installments_max}x.` },
   ];

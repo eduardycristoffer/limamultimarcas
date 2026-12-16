@@ -1,6 +1,6 @@
 // Rastreio próprio da loja: quem entrou, o que fez e o que preencheu. Regras puras, testadas em src/test.
 import { z } from "zod";
-import { isPhone, phoneDigits } from "./format";
+import { isPhone, phoneDigits, motoArticle } from "./format";
 
 /** Até onde a pessoa chegou (o índice vai em `visitors.funnel` e só sobe). De 4 em diante, só pelo checkout. */
 export const FUNNEL = ["Entrou no site", "Viu uma moto", "Tocou em comprar", "Abriu o checkout", "Preencheu o contato", "Escolheu o pagamento", "Fez o pedido"] as const;
@@ -97,7 +97,7 @@ export const cleanLabel = (s: string) =>
 export function followUpLink(phone: string | null, name: string | null, productName: string | null): string | null {
   if (!phone || !isPhone(phone)) return null;
   const first = (name ?? "").trim().split(/\s+/)[0];
-  const msg = `Olá${first ? `, ${first}` : ""}! Aqui é da Lima Multimarcas. Vi que você se interessou pela ${productName ?? "nossa moto elétrica"}. Posso te ajudar?`;
+  const msg = `Olá${first ? `, ${first}` : ""}! Aqui é da Lima Multimarcas. Vi que você se interessou ${productName ? `pel${motoArticle(productName)} ${productName}` : "pela nossa moto elétrica"}. Posso te ajudar?`;
   return `https://wa.me/55${phoneDigits(phone)}?text=${encodeURIComponent(msg)}`;
 }
 

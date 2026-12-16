@@ -22,9 +22,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Lima Multimarcas — Scooters elétricas em MG, GO e BA" },
-      { name: "description", content: "Scooters elétricas com pague na entrega e retirada em lojas de MG, GO e BA. Frete grátis até 100 km da loja mais perto." },
+      { name: "description", content: "Scooters elétricas com pague na entrega e retirada em lojas de MG, GO e BA. Frete grátis até 100 km de Montes Claros." },
       { property: "og:title", content: "Lima Multimarcas — Scooters elétricas com pague na entrega" },
-      { property: "og:description", content: "Frete grátis até 100 km e pague na entrega. Oferta de inauguração." },
+      { property: "og:description", content: "Frete grátis até 100 km de Montes Claros e pague na entrega. Oferta de inauguração." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -119,7 +119,7 @@ function Hero({ products }: { products: LiveProduct[] }) {
                 <p className="mt-2 text-[16px] text-white/90 md:text-[21px]">{moneyCents(p.price)} à vista{max && max.n > 1 ? <> ou <strong className="font-semibold text-white">{max.n}x de {moneyCents(max.perCents)}</strong> no cartão</> : null}</p>
                 <div className="mt-4 flex items-center gap-4 md:mt-6">
                   <span className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-colors group-hover:bg-primary-hover md:h-11 md:px-6">Comprar</span>
-                  <span className="inline-flex items-center text-[15px] font-medium text-white/95">{codOn ? "Pague na entrega" : `Frete grátis até ${s.free_shipping_radius_km} km`}<ChevronRight className="h-4 w-4" aria-hidden /></span>
+                  <span className="inline-flex items-center text-[15px] font-medium text-white/95">{codOn ? "Pague na entrega" : `Frete grátis até ${s.free_shipping_radius_km} km de Montes Claros`}<ChevronRight className="h-4 w-4" aria-hidden /></span>
                 </div>
               </div>
             </Link>
@@ -144,7 +144,7 @@ function Highlights({ products }: { products: LiveProduct[] }) {
   const codOn = s.cod_enabled && (deposit === 0 || s.deposit_available);
   type Item = { icon: typeof Truck; label: string; sub: string; href?: string; onClick?: () => void };
   const items: Item[] = [
-    { icon: Truck, label: loc && (loc.mode === "free" || loc.mode === "paid") ? `Chega ${s.delivery_estimate_text}` : `Frete grátis até ${s.free_shipping_radius_km} km`, sub: loc ? `Para ${loc.city}` : "Informe seu CEP", onClick: openLocationSheet },
+    { icon: Truck, label: loc && (loc.mode === "free" || loc.mode === "paid") ? `Chega ${s.delivery_estimate_text}` : `Frete grátis até ${s.free_shipping_radius_km} km de MOC`, sub: loc ? `Para ${loc.city}` : "Informe seu CEP", onClick: openLocationSheet },
     ...(codOn ? [{ icon: HandCoins, label: "Pague na entrega", sub: deposit > 0 ? `Reserve com ${moneyCents(deposit)}` : "Pague quando chegar", href: "#pague-na-entrega" }] : []),
     ...(maxN > 1 ? [{ icon: CreditCard, label: `Cartão em até ${maxN}x`, sub: "Página segura do Asaas", href: "#ofertas" }] : s.pix_available ? [{ icon: QrCode, label: "Pix", sub: "Aprovação na hora", href: "#ofertas" }] : []),
     { icon: Store, label: "Retire na loja", sub: `${stores.length} lojas em MG, GO e BA`, href: "#lojas" },
@@ -185,7 +185,7 @@ function PayOnDeliveryPromo({ products }: { products: LiveProduct[] }) {
             ? <>Reserve sua moto com só <strong className="font-semibold">{moneyCents(deposit)} no Pix</strong> e pague o resto quando ela chegar, em {payMethodsText(s.cod_methods)}.</>
             : <>Você só paga quando a moto chegar, em {payMethodsText(s.cod_methods)}.</>}
         </p>
-        <p className="mt-2 text-[13px] text-muted-foreground">Para entregas até {s.pay_on_delivery_max_km} km de uma das nossas lojas. Retirando na loja, vale do mesmo jeito.</p>
+        <p className="mt-2 text-[13px] text-muted-foreground">Para entregas até {s.pay_on_delivery_max_km} km de uma das nossas lojas. Retirando na loja não tem sinal: você paga quando retirar.</p>
       </div>
       <a href="#ofertas" className="mt-6 inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-primary px-7 text-[16px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover md:mt-0">Escolher minha moto</a>
     </section>
@@ -199,7 +199,7 @@ function HowToBuyHome({ products }: { products: LiveProduct[] }) {
   const steps = [
     { t: "Escolha sua moto", d: hasColors ? "Veja as fotos, as cores, a ficha técnica e o preço à vista." : "Veja as fotos, a ficha técnica e o preço à vista." },
     { t: codOn ? "Pague como preferir" : "Escolha como pagar", d: codOn ? `Pix, cartão em até ${s.installments_max}x ou na entrega, quando a moto chegar.` : "Pix ou cartão, no ambiente seguro do Asaas." },
-    { t: "Receba ou retire", d: `Chega ${s.delivery_estimate_text} até ${s.free_shipping_radius_km} km da loja mais perto, com frete grátis. Ou retire em uma das ${stores.length} lojas.` },
+    { t: "Receba ou retire", d: `Chega ${s.delivery_estimate_text}, com frete grátis até ${s.free_shipping_radius_km} km de Montes Claros. Ou retire em uma das ${stores.length} lojas.` },
   ];
   return (
     <section id="como-comprar" className="mt-14 scroll-mt-28 md:mt-20">

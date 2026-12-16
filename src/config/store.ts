@@ -39,6 +39,9 @@ export const stores: GroupStore[] = [
   { slug: "barreiras", name: "SM Veículos Barreiras", city: "Barreiras", uf: "BA", lat: -12.1528, lon: -44.99, address: null, whatsapp: "" },
 ];
 
+/** Galpão (centro de distribuição) em Montes Claros: de onde sai a entrega e de onde se mede o frete. */
+export const warehouse = { city: "Montes Claros", uf: "MG", lat: -16.7282, lon: -43.8578 };
+
 /** Loja principal (padrão quando ainda não sabemos onde o cliente está). */
 export const mainStore = stores[0]!;
 export const getStore = (slug: string | null | undefined) => stores.find((s) => s.slug === slug) ?? null;

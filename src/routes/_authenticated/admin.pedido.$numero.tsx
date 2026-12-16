@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { adminGetOrder, adminSaveNotes, adminSetStatus } from "@/lib/admin.functions";
 import { canTransition, type OrderStatus } from "@/lib/order-rules";
-import { maskCpf, maskPhone, money } from "@/lib/format";
+import { maskCep, maskCpf, maskPhone, money } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin/pedido/$numero")({
   head: ({ params }) => ({ meta: [{ title: `Pedido ${params.numero} — Painel Lima` }, { name: "description", content: "Detalhe do pedido." }, { property: "og:title", content: "Pedido" }, { property: "og:description", content: "Painel" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -67,12 +67,20 @@ function OrderDetail() {
                 <p className="font-semibold">{o.customer_name}</p>
                 <p className="text-sm">CPF {maskCpf(o.customer_cpf)} · {o.customer_email}</p>
                 <p className="text-sm">{maskPhone(o.customer_phone)}</p>
+                <Button variant="outline" className="mr-2 mt-3 h-11" onClick={() => {
+                  const text = [
+                    `Pedido: ${o.order_number}`, `Nome: ${o.customer_name}`, `CPF: ${maskCpf(o.customer_cpf)}`, `E-mail: ${o.customer_email}`, `Celular: ${maskPhone(o.customer_phone)}`,
+                    `Endereço: ${o.street}, ${o.number}${o.complement ? ` — ${o.complement}` : ""}`, `Bairro: ${o.district ?? ""}`, `Cidade/UF: ${o.city ?? ""}/${o.uf ?? ""}`, `CEP: ${maskCep(o.cep ?? "")}`,
+                    `Produto: ${o.quantity}x ${o.product_name}${o.color ? ` (${o.color})` : ""} — ${money(o.unit_price_cents)} cada`, `Frete: ${money(o.freight_cents)}`, `Total: ${money(o.total_cents)}`,
+                  ].join("\n");
+                  navigator.clipboard.writeText(text).then(() => toast.success("Dados copiados."), () => toast.error("Não foi possível copiar."));
+                }}>Copiar dados para a nota</Button>
                 <Button asChild variant="buyOutline" className="mt-3 h-11"><a href={`https://wa.me/55${o.customer_phone}?text=${encodeURIComponent(`Olá, ${o.customer_name.split(" ")[0]}! Aqui é da Lima Multimarcas, sobre o pedido ${o.order_number}.`)}`} target="_blank" rel="noreferrer"><WhatsAppIcon />Chamar no WhatsApp</a></Button>
               </Card>
               <Card title="Entrega">
                 <p className="text-sm font-semibold">{o.delivery_method === "full" ? "Entrega FULL Lima" : "Retirar na loja"}{o.distance_km != null && ` · ~${o.distance_km} km`}</p>
                 {o.store_slug && <p className="text-sm">Loja: <strong>{getStore(o.store_slug)?.name ?? o.store_slug}</strong></p>}
-                <p className="text-sm text-muted-foreground">{o.street}, {o.number}{o.complement ? ` — ${o.complement}` : ""} · {o.district} · {o.city}/{o.uf} · CEP {o.cep}</p>
+                <p className="text-sm text-muted-foreground">{o.delivery_method === "pickup" && "Endereço do cliente: "}{o.street}, {o.number}{o.complement ? ` — ${o.complement}` : ""} · {o.district} · {o.city}/{o.uf} · CEP {o.cep}</p>
               </Card>
               <Card title="Produto e valores">
                 <p className="text-sm">{o.quantity}× {o.product_name}{o.color ? ` (${o.color})` : ""} — {money(o.unit_price_cents)} cada</p>

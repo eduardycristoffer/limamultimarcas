@@ -1,12 +1,13 @@
 import { onlyDigits } from "./format";
 import { freightFor, type FreightMode, type ShippingSettings } from "./order-rules";
-import { mainStore, stores, type GroupStore } from "@/config/store";
+import { mainStore, stores, warehouse, type GroupStore } from "@/config/store";
 
 export type CepAddress = { cep: string; street: string; district: string; city: string; uf: string };
 export type Coords = { lat: number; lon: number };
-/** `storeSlug`: loja do grupo mais próxima (base do frete e da retirada). `coords`: do CEP, para ordenar as lojas na tela. */
+/** `storeSlug`: loja do grupo mais próxima (retirada e pague na entrega). `warehouseKm`: do galpão, base do frete. `coords`: do CEP, para ordenar as lojas na tela. */
 export type ShippingQuote = {
   address: CepAddress; distanceKm: number | null; mode: FreightMode; freightCents: number | null; withinPayOnDelivery: boolean;
+  warehouseKm: number | null;
   storeSlug: string; coords: Coords | null;
 };
 
@@ -107,15 +108,19 @@ export function storesByDistance(from: Coords, list: GroupStore[] = stores): { s
 }
 export const nearestStore = (from: Coords | null) => (from ? storesByDistance(from)[0]!.store : mainStore);
 
-/** Cálculo completo (usado no servidor): o frete parte da loja do grupo mais próxima do CEP. */
+/** Km por estrada (aproximado) do galpão até o cliente: base do frete. */
+export const warehouseRoadKm = (to: Coords, roadFactor: number) => Math.round(haversineKm(warehouse, to) * roadFactor);
+
+/** Cálculo completo (usado no servidor): o frete parte do galpão; a loja sugerida é a mais próxima do CEP. */
 export async function computeQuote(cep: string, s: ShippingSettings, f: typeof fetch = fetch): Promise<ShippingQuote> {
   const address = await lookupCep(cep, f);
   const coords = await coordsFor(address, f);
   const near = coords ? storesByDistance(coords)[0]! : null;
   const distanceKm = near ? Math.round(near.km * s.road_factor) : null;
-  const { mode, freightCents } = freightFor(distanceKm, s);
+  const warehouseKm = coords ? warehouseRoadKm(coords, s.road_factor) : null;
+  const { mode, freightCents } = freightFor(warehouseKm, s);
   return {
-    address, distanceKm, mode, freightCents, withinPayOnDelivery: distanceKm != null && distanceKm <= s.pay_on_delivery_max_km,
+    address, distanceKm, warehouseKm, mode, freightCents, withinPayOnDelivery: distanceKm != null && distanceKm <= s.pay_on_delivery_max_km,
     storeSlug: near?.store.slug ?? mainStore.slug, coords,
   };
 }

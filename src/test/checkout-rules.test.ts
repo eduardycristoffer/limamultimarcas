@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { anticipationCost, CARD_FEES, netAnticipatedCents } from "@/lib/card-costs";
-import { canTransition, DEFAULT_RATES, depositFor, installmentPlan, paymentAvailability, resolveTarget, sanitizeRates, type PaymentContext } from "@/lib/order-rules";
+import { canTransition, DEFAULT_RATES, depositFor, installmentPlan, paymentAvailability, resolveTarget, sanitizeRates, type PaymentContext, depositForDelivery } from "@/lib/order-rules";
 import { buildCardBody, buildPixBody, chargeCents, dueDate } from "@/lib/asaas.server";
 import { buildPurchaseEvent, sendPurchase, sha256 } from "@/lib/meta.server";
 
@@ -13,6 +13,11 @@ describe("sinal do pague na entrega", () => {
   it("precisa do Asaas para cobrar o sinal", () => expect(paymentAvailability({ ...ctx, gatewayReady: false }).pagar_na_entrega.ok).toBe(false));
   it("sem sinal não depende do Asaas", () => expect(paymentAvailability({ ...ctx, gatewayReady: false, depositCents: 0 }).pagar_na_entrega.ok).toBe(true));
   it("vale também na retirada (pague na loja)", () => expect(paymentAvailability({ ...ctx, delivery: "pickup" }).pagar_na_loja.ok).toBe(true));
+  it("retirada na loja não tem sinal nem depende do Asaas", () => {
+    expect(depositForDelivery("pickup", 799900, 30000)).toBe(0);
+    expect(depositForDelivery("full", 799900, 30000)).toBe(30000);
+    expect(paymentAvailability({ ...ctx, delivery: "pickup", gatewayReady: false }).pagar_na_loja.ok).toBe(true);
+  });
   it("sinal pago leva para entrega ou retirada, não para pago", () => {
     expect(resolveTarget({ status: "aguardando_sinal", delivery_method: "full" }, "pago")).toBe("aguardando_entrega");
     expect(resolveTarget({ status: "aguardando_sinal", delivery_method: "pickup" }, "pago")).toBe("aguardando_retirada");

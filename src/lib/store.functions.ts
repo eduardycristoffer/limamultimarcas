@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { isPhone, isValidCpf, onlyDigits, phoneDigits } from "./format";
 import {
-  AWAITING_PIX, depositFor, freightFor, installmentPlan, maskCpfPublic, newOrderNumber, newToken, paymentAvailability, sanitizeRates, timingSafeEqualStr,
+  AWAITING_PIX, depositForDelivery, freightFor, installmentPlan, maskCpfPublic, newOrderNumber, newToken, paymentAvailability, sanitizeRates, timingSafeEqualStr,
   type FreightMode, type InstallmentRates, type PaymentMethod,
 } from "./order-rules";
 import { getProduct } from "@/data/products";
@@ -82,7 +82,7 @@ export const quoteShipping = createServerFn({ method: "POST" })
 // ---------- Localização aproximada pelo IP ----------
 
 /** `storeSlug`: loja do grupo mais próxima do visitante. */
-export type VisitorLocation = { city: string; uf: string; distanceKm: number | null; mode: FreightMode; codAvailable: boolean; storeSlug: string };
+export type VisitorLocation = { city: string; uf: string; distanceKm: number | null; warehouseKm: number | null; freightCents: number | null; mode: FreightMode; codAvailable: boolean; storeSlug: string };
 type CfGeo = { city?: string; regionCode?: string; country?: string; latitude?: string | number; longitude?: string | number };
 
 const geoCache = new Map<string, { at: number; place: import("./shipping").IpPlace | null }>();
@@ -114,13 +114,14 @@ export const getVisitorLocation = createServerFn({ method: "GET" }).handler(asyn
 
 /** Loja mais perto, distância e frete para uma coordenada aproximada. */
 async function locationFor(city: string, uf: string, lat: number, lon: number): Promise<VisitorLocation> {
-  const { storesByDistance } = await import("./shipping");
+  const { storesByDistance, warehouseRoadKm } = await import("./shipping");
   const { getSettings } = await import("./store.server");
   const s = shippingSettings(await getSettings());
   const near = storesByDistance({ lat, lon })[0]!;
   const distanceKm = Math.round(near.km * s.road_factor);
-  const { mode } = freightFor(distanceKm, s);
-  return { city, uf, distanceKm, mode, codAvailable: distanceKm <= s.pay_on_delivery_max_km, storeSlug: near.store.slug };
+  const warehouseKm = warehouseRoadKm({ lat, lon }, s.road_factor);
+  const { mode, freightCents } = freightFor(warehouseKm, s);
+  return { city, uf, distanceKm, warehouseKm, freightCents, mode, codAvailable: distanceKm <= s.pay_on_delivery_max_km, storeSlug: near.store.slug };
 }
 
 /**
@@ -152,9 +153,10 @@ const orderSchema = z.object({
     street: z.string().trim().min(1).max(150),
     number: z.string().trim().min(1).max(20),
     complement: z.string().trim().max(80).optional(),
-    district: z.string().trim().max(100).optional(),
-    city: z.string().trim().max(100).optional(),
-    uf: z.string().trim().max(2).optional(),
+    // Endereço completo sempre, também na retirada: vai para a nota fiscal.
+    district: z.string().trim().min(1).max(100),
+    city: z.string().trim().min(1).max(100),
+    uf: z.string().trim().length(2),
     /** Loja escolhida para a retirada. */
     storeSlug: z.string().max(60).optional(),
   }),
@@ -222,7 +224,7 @@ export const createOrder = createServerFn({ method: "POST" })
       if (!plan) return fail("Parcelamento indisponível. Escolha outra quantidade de parcelas.");
       cardTotal = plan.totalCents;
     }
-    const deposit = isCod ? depositFor(total, s.deposit_cents) : 0;
+    const deposit = isCod ? depositForDelivery(data.delivery.method, total, s.deposit_cents) : 0;
     const reserveNow = isCod && deposit === 0;
     if (reserveNow) {
       const { data: ok } = await db.rpc("adjust_stock", { _slug: product.slug, _delta: -data.quantity });
@@ -243,7 +245,7 @@ export const createOrder = createServerFn({ method: "POST" })
       color, store_slug: storeSlug, installment_count: pm === "cartao" ? installments : null,
       customer_name: data.customer.name, customer_cpf: onlyDigits(data.customer.cpf), customer_email: data.customer.email.toLowerCase(), customer_phone: data.customer.phone,
       delivery_method: data.delivery.method, cep: onlyDigits(data.delivery.cep), street: data.delivery.street, number: data.delivery.number,
-      complement: data.delivery.complement ?? null, district: data.delivery.district ?? quote?.address.district ?? null,
+      complement: data.delivery.complement ?? null, district: data.delivery.district,
       city: quote?.address.city ?? data.delivery.city ?? null, uf: quote?.address.uf ?? data.delivery.uf ?? null, distance_km: quote?.distanceKm ?? null,
       utm_source: t["utm_source"] ?? null, utm_medium: t["utm_medium"] ?? null, utm_campaign: t["utm_campaign"] ?? null,
       utm_content: t["utm_content"] ?? null, utm_term: t["utm_term"] ?? null, src: t["src"] ?? null,
@@ -369,7 +371,7 @@ export const switchToPayOnDelivery = createServerFn({ method: "POST" })
       try { await asaas.deleteCharge(cfg, o.asaas_payment_id); }
       catch { return { ok: false, error: "Não conseguimos trocar agora. Se você já pagou, aguarde a confirmação; se não, fale com a loja." }; }
     }
-    const deposit = depositFor(o.total_cents, s.deposit_cents);
+    const deposit = depositForDelivery(o.delivery_method, o.total_cents, s.deposit_cents);
     const base = {
       payment_method: sw.method, cod_method: codMethod, deposit_cents: deposit, balance_cents: o.total_cents - deposit,
       pix_copy_paste: null as string | null, asaas_payment_id: null as string | null, asaas_invoice_url: null as string | null, installment_count: null,

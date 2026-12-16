@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { products } from "@/data/products";
-import { isPhone, maskPhone, phoneDigits } from "@/lib/format";
+import { isPhone, maskPhone, phoneDigits, motoArticle } from "@/lib/format";
 import { track } from "@/lib/meta-pixel";
 import { flush, logEvent, saveLead } from "@/lib/visitor";
 
@@ -76,7 +76,7 @@ function Form({ target, onDone }: { target: Target; onDone: () => void }) {
     <div className="px-4 pb-6" data-clarity-mask="true">
       <DrawerHeader className="px-0 text-left">
         <DrawerTitle className="headline text-[24px]">Falar no WhatsApp</DrawerTitle>
-        <DrawerDescription>{moto ? `Sobre a ${moto.name}. ` : ""}Deixe seu nome e número e a conversa abre em seguida.</DrawerDescription>
+        <DrawerDescription>{moto ? `Sobre ${motoArticle(moto.name)} ${moto.name}. ` : ""}Deixe seu nome e número e a conversa abre em seguida.</DrawerDescription>
       </DrawerHeader>
       <form onSubmit={submit} noValidate className="space-y-3">
         <label className="block"><span className="mb-1.5 block text-[13px] font-medium">Seu nome</span>

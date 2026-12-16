@@ -12,7 +12,7 @@ import { catalogQuery, getOrderPublic, settingsQuery, switchToPayOnDelivery, use
 import { getProduct } from "@/data/products";
 import { getStore, mainStore, storeAddressLine, storeMapsUrl } from "@/config/store";
 import { useWhatsAppLink } from "@/lib/location";
-import { depositFor } from "@/lib/order-rules";
+import { depositForDelivery } from "@/lib/order-rules";
 import { track } from "@/lib/meta-pixel";
 import { cn } from "@/lib/utils";
 
@@ -126,7 +126,7 @@ function OrderView({ o, token, onChanged }: { o: PublicOrder; token: string; onC
   const isCod = o.paymentMethod === "pagar_na_entrega" || o.paymentMethod === "pagar_na_loja";
   const where = o.deliveryMethod === "pickup" ? "na retirada" : "na entrega";
   const wa = useWhatsAppLink(`Olá, Lima! Fiz o pedido ${o.orderNumber}: ${o.quantity}x ${o.productName}${o.color ? ` ${o.color.toLowerCase()}` : ""}, total ${moneyCents(o.totalCents)}.`, o.storeSlug);
-  const deposit = depositFor(o.totalCents, s.deposit_cents);
+  const deposit = depositForDelivery(o.deliveryMethod, o.totalCents, s.deposit_cents);
   const [switching, setSwitching] = useState(false);
   const toCod = async () => {
     setSwitching(true);

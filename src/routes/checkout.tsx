@@ -12,7 +12,7 @@ import { getBuyIntent, getTracking } from "@/lib/checkout-store";
 import { isPhone, isValidCpf, maskCep, maskCpf, maskPhone, onlyDigits } from "@/lib/format";
 import { storesByDistance, type ShippingQuote } from "@/lib/shipping";
 import { cardPlan, catalogQuery, createOrder, quoteShipping, settingsQuery, useProducts, useSettings, type LiveProduct } from "@/lib/api";
-import { depositFor, paymentAvailability, type PaymentMethod } from "@/lib/order-rules";
+import { depositForDelivery, paymentAvailability, type PaymentMethod } from "@/lib/order-rules";
 import { locationFromQuote, setDeliveryLocation, useDeliveryLocation, useNearestStore } from "@/lib/location";
 import { fbIds, getConsent, track } from "@/lib/meta-pixel";
 import { getStore, stores, storeAddressLine } from "@/config/store";
@@ -48,7 +48,7 @@ const schema = z.object({
   street: z.string().trim().min(1, "Informe a rua").max(150),
   number: z.string().trim().min(1, "Informe o número").max(20),
   complement: z.string().max(80).optional(),
-  district: z.string().max(100).optional(),
+  district: z.string().trim().min(1, "Informe o bairro").max(100),
   city: z.string().max(100).optional(),
   uf: z.string().max(2).optional(),
   website: z.string().max(200).optional(),
@@ -150,7 +150,7 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   const fullOk = !!quote && quote.mode !== "unknown";
   const freight = delivery === "pickup" ? 0 : fullOk ? quote!.freightCents : null;
   const total = subtotal + (freight ?? 0);
-  const deposit = depositFor(total, s.deposit_cents);
+  const deposit = depositForDelivery(delivery, total, s.deposit_cents);
   const plan = useMemo(() => cardPlan({ ...p, price: total }, s), [p, total, s]);
   const avail = paymentAvailability({
     pixEnabled: s.pix_available, gatewayReady: s.deposit_available, cardEnabled: s.card_enabled, codEnabled: s.cod_enabled,
@@ -188,7 +188,7 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
       return;
     }
     if (step === 1) {
-      if (!(await trigger(["cep", "street", "number"]))) return void logInvalid(["cep", "street", "number"]);
+      if (!(await trigger(["cep", "street", "number", "district"]))) return void logInvalid(["cep", "street", "number", "district"]);
       if (delivery === "full" && !fullOk) return void fail("Informe um CEP válido ou escolha retirar na loja.");
       if (payment && !avail[payment].ok) setPayment(null);
       setStep(2); return;
@@ -207,7 +207,7 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
         productSlug: p.slug, quantity: qty, color: color ?? undefined,
         customer: { name: f.name.trim(), cpf: f.cpf, email: f.email.trim(), phone: f.phone },
         delivery: {
-          method: delivery, cep: f.cep, street: f.street, number: f.number, complement: f.complement || undefined, district: f.district || undefined, city: f.city || undefined, uf: f.uf || undefined,
+          method: delivery, cep: f.cep, street: f.street, number: f.number, complement: f.complement || undefined, district: f.district, city: f.city ?? "", uf: f.uf ?? "",
           storeSlug: delivery === "pickup" ? chosenStore.slug : undefined,
         },
         payment: { method: payment, codMethod: isCod ? codMethod : undefined, installments: payment === "cartao" ? simN ?? 1 : undefined },
@@ -294,15 +294,18 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
                   <F label="Rua" id="street" className="col-span-6"><input id="street" autoComplete="address-line1" className={input} {...register("street")} /><Err k="street" /></F>
                   <F label="Número" id="number" className="col-span-2"><input id="number" inputMode="numeric" className={input} {...register("number")} /><Err k="number" /></F>
                   <F label="Complemento (opcional)" id="complement" className="col-span-4"><input id="complement" className={input} {...register("complement")} /></F>
-                  <F label="Bairro" id="district" className="col-span-6"><input id="district" className={input} {...register("district")} /></F>
+                  <F label="Bairro" id="district" className="col-span-6"><input id="district" className={input} {...register("district")} /><Err k="district" /></F>
                   <p className="col-span-6 flex items-center gap-1.5 text-[14px] text-muted-foreground"><MapPin className="h-4 w-4 shrink-0" />{quote.address.city} - {quote.address.uf}{quote.distanceKm != null && (quote.distanceKm <= 3 ? " · na cidade de uma das nossas lojas" : ` · a ~${quote.distanceKm} km da loja mais perto`)}</p>
+                  <p className="col-span-6 text-[13px] text-muted-foreground">Este endereço vai na sua nota fiscal.</p>
                 </div>
 
                 <p className="mb-2 mt-6 text-[15px] font-semibold">Como você quer receber?</p>
                 <div role="radiogroup" aria-label="Forma de entrega" className="space-y-2.5">
                   <Option checked={delivery === "full"} disabled={!fullOk} onSelect={() => setDelivery("full")} icon={<Truck className="h-5 w-5" strokeWidth={1.75} />}
                     title="Receber no meu endereço"
-                    desc={fullOk ? (quote.mode === "unknown" ? "" : quote.mode === "arrange" ? `Fora do raio de ${s.free_shipping_radius_km} km: frete combinado com a loja` : `Chega ${s.delivery_estimate_text} em ${quote.address.city}`) : "Indisponível para este CEP"}
+                    desc={fullOk ? (quote.mode === "unknown" ? "" : quote.mode === "arrange" ? `Fora do raio de ${s.free_shipping_radius_km} km de Montes Claros: frete combinado com a loja`
+                      : quote.mode === "paid" ? `Chega ${s.delivery_estimate_text} em ${quote.address.city}. Frete de ${moneyCents(s.extra_km_price_cents ?? 0)} por km rodado, ida e volta (~${quote.warehouseKm} km de Montes Claros)`
+                      : `Chega ${s.delivery_estimate_text} em ${quote.address.city}`) : "Indisponível para este CEP"}
                     right={fullOk ? (quote.mode === "free" ? <span className="font-semibold text-success-strong">Grátis</span> : quote.freightCents != null ? moneyCents(quote.freightCents) : <span className="text-[13px]">A combinar</span>) : null} />
                   <Option checked={delivery === "pickup"} onSelect={() => setDelivery("pickup")} icon={<Store className="h-5 w-5" strokeWidth={1.75} />} title="Retirar na loja"
                     desc={`${chosenStore.name} · ${chosenStore.city} - ${chosenStore.uf}`} right={<span className="font-semibold text-success-strong">Grátis</span>} />
@@ -345,7 +348,7 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
                       title="Pague na entrega" desc={avail.pagar_na_entrega.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} quando a moto chegar` : "Você paga quando a moto chegar") : avail.pagar_na_entrega.reason ?? ""} />
                   ) : (
                     <Option checked={payment === "pagar_na_loja"} disabled={!avail.pagar_na_loja.ok} onSelect={() => setPayment("pagar_na_loja")} icon={<Store className="h-5 w-5" strokeWidth={1.75} />}
-                      title="Pague na retirada" desc={avail.pagar_na_loja.ok ? (deposit > 0 ? `${moneyCents(deposit)} de sinal no Pix agora + ${moneyCents(total - deposit)} na loja` : "Você paga quando retirar") : avail.pagar_na_loja.reason ?? ""} />
+                      title="Pague na retirada" desc={avail.pagar_na_loja.ok ? "Sem sinal: você paga tudo quando retirar na loja" : avail.pagar_na_loja.reason ?? ""} />
                   )}
                   {isCod && s.cod_methods.length > 0 && (
                     <div className="px-3 pb-3 pt-3">
@@ -377,7 +380,8 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
                 </div>
               )}
             </div>
-            {isCod && deposit > 0 && <p className="mt-4 text-[13px] text-muted-foreground">Ao finalizar, você paga o sinal de {moneyCents(deposit)} no Pix para reservar a moto. O restante ({moneyCents(total - deposit)}) é pago {payment === "pagar_na_loja" ? "na retirada" : "na entrega"}.</p>}
+            {isCod && deposit > 0 && <p className="mt-4 text-[13px] text-muted-foreground">Ao finalizar, você paga o sinal de {moneyCents(deposit)} no Pix para reservar a moto. O restante ({moneyCents(total - deposit)}) é pago na entrega.</p>}
+            {payment === "pagar_na_loja" && <p className="mt-4 text-[13px] text-muted-foreground">Ao finalizar, seu pedido fica registrado e a moto separada para você. Você paga {moneyCents(total)} na loja.</p>}
             <button type="submit" disabled={submitting} className="mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60">
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" aria-hidden />}{finishLabel}
             </button>

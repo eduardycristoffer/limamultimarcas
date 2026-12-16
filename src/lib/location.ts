@@ -10,11 +10,14 @@ export type DeliveryLocation = {
   source: "ip" | "cep";
   city: string; uf: string; cep?: string; street?: string; district?: string;
   distanceKm: number | null; mode: FreightMode; codAvailable: boolean;
+  /** Km do galpão e valor do frete (base do preço fora do raio grátis). */
+  warehouseKm?: number | null; freightCents?: number | null;
   /** Loja do grupo mais próxima. */
   storeSlug?: string;
 };
 
-const KEY = "lima:local";
+// "2": o frete passou a ser medido do galpão; quem tinha o cálculo antigo salvo recalcula.
+const KEY = "lima:local2";
 let current: DeliveryLocation | null = null;
 let started = false;
 const subs = new Set<() => void>();
@@ -33,7 +36,7 @@ export function setDeliveryLocation(l: DeliveryLocation | null) {
 export function locationFromQuote(q: ShippingQuote): DeliveryLocation {
   return {
     source: "cep", cep: q.address.cep, city: q.address.city, uf: q.address.uf, street: q.address.street, district: q.address.district,
-    distanceKm: q.distanceKm, mode: q.mode, codAvailable: q.withinPayOnDelivery, storeSlug: q.storeSlug,
+    distanceKm: q.distanceKm, warehouseKm: q.warehouseKm, freightCents: q.freightCents, mode: q.mode, codAvailable: q.withinPayOnDelivery, storeSlug: q.storeSlug,
   };
 }
 

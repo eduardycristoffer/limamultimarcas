@@ -266,7 +266,7 @@ function InstallmentsTab({ s }: { s: S }) {
   return (
     <>
       <Box title="Sinal do pague na entrega">
-        <F id="dep" label="Valor do sinal (R$)" hint="Cobrado no Pix pelo Asaas para reservar a moto. O restante é pago na entrega ou na retirada. 0 = sem sinal (o cliente não paga nada antes).">
+        <F id="dep" label="Valor do sinal (R$)" hint="Só no pagar na entrega: cobrado no Pix pelo Asaas para reservar a moto. Retirada na loja não tem sinal. 0 = sem sinal.">
           <input id="dep" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} className={adminInput} />
         </F>
         <Button variant="buy" className="mt-3 h-11" onClick={() => {
@@ -431,9 +431,9 @@ function ShippingTab({ s }: { s: S }) {
   return (
     <Box title="Frete e loja">
       <div className="grid gap-3 sm:grid-cols-2">
-        <F id="r" label="Raio de frete grátis (km)"><input id="r" inputMode="decimal" value={radius} onChange={(e) => setRadius(e.target.value)} className={adminInput} /></F>
+        <F id="r" label="Raio de frete grátis (km de Montes Claros)"><input id="r" inputMode="decimal" value={radius} onChange={(e) => setRadius(e.target.value)} className={adminInput} /></F>
         <F id="rf" label="Fator de estrada" hint="Linha reta × este número ≈ distância por estrada."><input id="rf" inputMode="decimal" value={factor} onChange={(e) => setFactor(e.target.value)} className={adminInput} /></F>
-        <F id="ex" label="Preço por km extra (R$)" hint="Vazio = frete a combinar fora do raio."><input id="ex" inputMode="decimal" value={extra} onChange={(e) => setExtra(e.target.value)} className={adminInput} /></F>
+        <F id="ex" label="Preço por km rodado (R$)" hint="Fora do raio grátis, cobra todos os km, ida e volta, saindo de Montes Claros. Vazio = a combinar."><input id="ex" inputMode="decimal" value={extra} onChange={(e) => setExtra(e.target.value)} className={adminInput} /></F>
         <F id="eta" label="Prazo de entrega (texto)"><input id="eta" value={eta} onChange={(e) => setEta(e.target.value)} className={adminInput} /></F>
         <F id="ck" label="Limite de km do pagar na entrega"><input id="ck" inputMode="decimal" value={codKm} onChange={(e) => setCodKm(e.target.value)} className={adminInput} /></F>
         <F id="wa" label="WhatsApp da loja" hint="Com 55 + DDD, ex.: 5538999999999. Vazio esconde os botões."><input id="wa" inputMode="tel" value={wa} onChange={(e) => setWa(e.target.value)} className={adminInput} /></F>
