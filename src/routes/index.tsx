@@ -116,7 +116,8 @@ function Hero({ products }: { products: LiveProduct[] }) {
               <div className="relative flex h-full flex-col justify-end p-5 text-white md:justify-center md:p-12">
                 <HotBadge className="text-[oklch(0.82_0.14_60)]">{p.badge}</HotBadge>
                 <p className="headline mt-1.5 text-[32px] md:text-[60px]">{p.name}</p>
-                <p className="mt-2 text-[16px] text-white/90 md:text-[21px]">{moneyCents(p.price)} à vista{max && max.n > 1 ? <span className="text-white/70"> ou {max.n}x de {moneyCents(max.perCents)}</span> : null}</p>
+                <p className="mt-2 text-[16px] text-white/90 md:text-[21px]">{moneyCents(p.price)} à vista{max && max.n > 1 ? <> ou <strong className="font-semibold text-white">{max.n}x de {moneyCents(max.perCents)}</strong></> : null}</p>
+                {max && max.n > 1 ? <p className="mt-0.5 text-[11px] text-white/70 md:text-[13px]">no cartão · total {moneyCents(max.totalCents)}</p> : null}
                 <div className="mt-4 flex items-center gap-4 md:mt-6">
                   <span className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-colors group-hover:bg-primary-hover md:h-11 md:px-6">Comprar</span>
                   <span className="inline-flex items-center text-[15px] font-medium text-white/95">{codOn ? "Pague na entrega" : `Frete grátis até ${s.free_shipping_radius_km} km`}<ChevronRight className="h-4 w-4" aria-hidden /></span>

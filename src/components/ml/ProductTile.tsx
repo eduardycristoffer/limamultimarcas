@@ -31,7 +31,13 @@ export function ProductTile({ p, rail = false }: { p: LiveProduct; rail?: boolea
         )}
         <div className="mt-auto pt-3">
           <Price cents={p.price} size={rail ? "sm" : "md"} />
-          <p className="mt-1 text-[12px] text-muted-foreground">à vista{max && max.n > 1 ? ` ou ${max.n}x de ${moneyCents(max.perCents)}` : ""}</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">à vista</p>
+          {max && max.n > 1 && (
+            <p className="mt-1.5 leading-tight">
+              <span className={cn("block font-semibold tracking-tight text-success-strong", rail ? "text-[14px]" : "text-[15px]")}>ou {max.n}x de {moneyCents(max.perCents)}</span>
+              <span className="block text-[11px] text-muted-foreground">no cartão · total {moneyCents(max.totalCents)}</span>
+            </p>
+          )}
           {p.stock < 1 ? <p className="mt-2 text-[13px] font-semibold text-muted-foreground">Esgotado</p> : (
             <div className="mt-2 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] font-semibold">
               {p.stock <= 3 && <span className="text-primary">Só {p.stock === 1 ? "resta 1" : `restam ${p.stock}`}</span>}

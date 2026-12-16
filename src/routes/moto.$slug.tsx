@@ -210,7 +210,12 @@ function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: 
       )}
       <div className="mt-6">
         <p className="flex flex-wrap items-baseline gap-x-2"><Price cents={p.price} size="xl" /><span className="text-[15px] text-muted-foreground">à vista</span></p>
-        {max && max.n > 1 && <p className="mt-2 text-[16px]">ou {max.n}x de {moneyCents(max.perCents)}</p>}
+        {max && max.n > 1 && (
+          <div className="mt-3 w-fit rounded-2xl bg-success/10 px-4 py-2.5">
+            <p className="text-[20px] font-semibold leading-tight tracking-tight text-success-strong">ou {max.n}x de {moneyCents(max.perCents)} <span className="text-[14px] font-medium">no cartão</span></p>
+            <p className="mt-0.5 text-[12px] text-muted-foreground">Total no cartão: {moneyCents(max.totalCents)}</p>
+          </div>
+        )}
         <PaymentSheet p={p}>
           <button type="button" className="mt-2 inline-flex items-center text-[15px] text-link hover:underline">Ver meios de pagamento<ChevronRight className="h-4 w-4" aria-hidden /></button>
         </PaymentSheet>
