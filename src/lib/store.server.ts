@@ -51,6 +51,24 @@ async function notifyMeta(order: OrderRow) {
   });
 }
 
+/** E-mail para a loja quando a venda é confirmada. Nunca derruba o webhook nem o painel. */
+async function notifySale(order: OrderRow, change: { depositPaid: boolean; fullyPaid: boolean }) {
+  try {
+    const { buildSaleAlert, saleAlertKey, saleAlertKind } = await import("./sale-alert");
+    const kind = saleAlertKind(order, change);
+    if (!kind) return;
+    const to = ((await getSecret("sale_alert_emails")) ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+    if (!to.length) return;
+    const data = buildSaleAlert(order, kind, (await getSettings()).site_url);
+    const { sendSaleAlertEmail } = await import("./sale-email.server");
+    const sent = await Promise.all(to.map((email) => sendSaleAlertEmail(email, data, `${saleAlertKey(order.order_number, kind)}-${email}`)));
+    const failed = sent.find((r) => !r.ok);
+    if (failed) console.error(`[aviso-venda] ${order.order_number}: ${failed.error ?? "falhou"}`);
+  } catch (e) {
+    console.error(`[aviso-venda] ${order.order_number}: ${(e as Error).message}`);
+  }
+}
+
 /**
  * Aplica uma mudança de status respeitando transições, estoque e sinal. Idempotente.
  * "pago" num pedido com sinal vira "aguardando_entrega"/"aguardando_retirada" (o restante é pago na entrega).
@@ -79,6 +97,9 @@ export async function applyStatus(order: OrderRow, requested: OrderStatus, extra
   // Condição otimista no status atual evita corrida entre webhook e admin.
   const { data, error } = await db.from("orders").update(patch).eq("id", order.id).eq("status", from).select("*").maybeSingle();
   if (error || !data) return { applied: false, order };
-  if (depositPaid || fullyPaid) await notifyMeta(data);
+  if (depositPaid || fullyPaid) {
+    await notifySale(data, { depositPaid, fullyPaid });
+    await notifyMeta(data);
+  }
   return { applied: true, order: data };
 }

@@ -20,7 +20,7 @@ function Products() {
   const fn = useServerFn(adminListProducts);
   const q = useQuery({ queryKey: ["admin", "products"], queryFn: () => fn() });
   return (
-    <AdminShell title="Produtos">
+    <AdminShell area="produtos" title="Produtos">
       {q.isPending ? <div className="h-40 animate-pulse rounded-lg bg-card" /> : q.isError ? <p className="text-destructive">Não foi possível carregar.</p>
         : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{q.data.map((p) => <ProductForm key={p.slug} p={p} />)}</div>}
     </AdminShell>

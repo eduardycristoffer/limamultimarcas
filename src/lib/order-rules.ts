@@ -1,4 +1,5 @@
 // Regras puras (sem I/O) usadas pelo servidor e pela tela, testadas em src/test.
+import { breakEvenRates } from "./card-costs";
 export type ShippingSettings = {
   free_shipping_radius_km: number;
   road_factor: number;
@@ -105,10 +106,8 @@ export function parseAsaasWebhook(raw: unknown): AsaasWebhookInfo {
 // ---------- Parcelamento no cartão ----------
 
 export type InstallmentRates = Record<string, number>;
-/** Acréscimo padrão: 23% em 21x, proporcional por parcela (≈1,0952% por parcela). 1x = à vista. */
-export const DEFAULT_RATES: InstallmentRates = Object.fromEntries(
-  Array.from({ length: 18 }, (_, i) => [String(i + 1), i === 0 ? 0 : Math.round((23 / 21) * (i + 1) * 100) / 100]),
-);
+/** Acréscimo padrão: cobre a taxa do cartão no Asaas e a antecipação (ver card-costs.ts). A loja recebe o preço à vista. */
+export const DEFAULT_RATES: InstallmentRates = breakEvenRates(18);
 
 /** Limpa o JSON vindo do banco: só números entre 0 e 100, parcelas de 1 a 24. */
 export function sanitizeRates(raw: unknown): InstallmentRates {

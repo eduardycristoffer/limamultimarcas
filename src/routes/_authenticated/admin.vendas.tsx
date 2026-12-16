@@ -54,7 +54,7 @@ function StoreSales() {
   }
 
   return (
-    <AdminShell title="Vendas na loja">
+    <AdminShell area="vendas" title="Vendas na loja">
       <p className="mb-4 max-w-2xl text-sm text-muted-foreground">
         Lance aqui cada moto vendida na loja. Ela aparece no aviso “Cliente de tal cidade comprou” do site (sem o nome do cliente) e o estoque do site baixa na hora.
         As vendas pagas pelo site entram sozinhas. Lance só vendas que aconteceram de verdade.

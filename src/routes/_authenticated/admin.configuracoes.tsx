@@ -8,8 +8,9 @@ import { AdminShell, adminInput } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { adminCreateTestPix, adminGetSettings, adminSaveSettings, adminWebhookEvents, getAsaasStatus, getMetaStatus, saveAsaasCredentials, saveMetaToken, testAsaasConnection } from "@/lib/admin.functions";
+import { adminCreateTestPix, adminGetSettings, adminSaveSettings, adminWebhookEvents, getAsaasStatus, getMetaStatus, getSaleAlertConfig, saveAsaasCredentials, saveMetaToken, saveSaleAlertEmails, sendSaleAlertTest, testAsaasConnection } from "@/lib/admin.functions";
 import { DEFAULT_RATES, installmentPlan, sanitizeRates } from "@/lib/order-rules";
+import { breakEvenRate, netAnticipatedCents } from "@/lib/card-costs";
 import { money } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes")({
@@ -21,7 +22,7 @@ function SettingsPage() {
   const get = useServerFn(adminGetSettings);
   const q = useQuery({ queryKey: ["admin", "settings"], queryFn: () => get() });
   return (
-    <AdminShell title="Configurações">
+    <AdminShell area="configuracoes" title="Configurações">
       {q.isPending ? <div className="h-40 animate-pulse rounded-lg bg-card" /> : q.isError ? <p className="text-destructive">Não foi possível carregar.</p> : (
         <Tabs defaultValue="asaas">
           <TabsList className="mb-4 flex h-auto w-full flex-wrap justify-start gap-1">
@@ -30,12 +31,14 @@ function SettingsPage() {
             <TabsTrigger value="parc" className="h-11 flex-1">Sinal e parcelas</TabsTrigger>
             <TabsTrigger value="frete" className="h-11 flex-1">Frete e loja</TabsTrigger>
             <TabsTrigger value="meta" className="h-11 flex-1">Meta</TabsTrigger>
+            <TabsTrigger value="avisos" className="h-11 flex-1">Avisos</TabsTrigger>
           </TabsList>
           <TabsContent value="asaas"><AsaasTab siteUrl={q.data.site_url} /></TabsContent>
           <TabsContent value="pag"><PaymentsTab s={q.data} /></TabsContent>
           <TabsContent value="parc"><InstallmentsTab s={q.data} /></TabsContent>
           <TabsContent value="frete"><ShippingTab s={q.data} /></TabsContent>
           <TabsContent value="meta"><MetaTab s={q.data} /></TabsContent>
+          <TabsContent value="avisos"><AlertsTab /></TabsContent>
         </Tabs>
       )}
     </AdminShell>
@@ -272,17 +275,19 @@ function InstallmentsTab({ s }: { s: S }) {
         }}>Salvar sinal</Button>
       </Box>
       <Box title="Parcelamento no cartão">
-        <p className="mb-3 text-sm text-muted-foreground">Acréscimo total sobre o preço à vista, por número de parcelas. O site calcula o total com esta tabela e cobra esse valor no Asaas.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Acréscimo total sobre o preço à vista, por número de parcelas. O site calcula o total com esta tabela e cobra esse valor no Asaas. A coluna <strong>Você recebe</strong> já desconta a taxa do cartão (2,99% a 4,29% + R$ 0,49) e a antecipação (1,15% ao mês à vista, 1,6% ao mês parcelado). Em vermelho, a loja recebe menos que o preço à vista.</p>
         <div className="mb-3 grid gap-3 sm:grid-cols-2">
           <F id="mx" label="Máximo de parcelas"><select id="mx" value={max} onChange={(e) => setMax(Number(e.target.value))} className={adminInput}>{Array.from({ length: 24 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}x</option>)}</select></F>
-          <F id="pv" label="Prévia com o preço"><select id="pv" value={preview} onChange={(e) => setPreview(Number(e.target.value))} className={adminInput}>{[399000, 799000, 999000].map((c) => <option key={c} value={c}>{money(c)}</option>)}</select></F>
+          <F id="pv" label="Prévia com o preço"><select id="pv" value={preview} onChange={(e) => setPreview(Number(e.target.value))} className={adminInput}>{[399000, 529000, 799000, 999000, 1529000].map((c) => <option key={c} value={c}>{money(c)}</option>)}</select></F>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Parcelas</th><th className="py-1 font-normal">Acréscimo (%)</th><th className="py-1 font-normal">Parcela</th><th className="py-1 font-normal">Total</th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-normal">Parcelas</th><th className="py-1 font-normal">Acréscimo (%)</th><th className="py-1 font-normal">Parcela</th><th className="py-1 font-normal">Total</th><th className="py-1 font-normal">Você recebe</th></tr></thead>
             <tbody>
               {ns.filter((n) => Number(n) <= max).map((n) => {
                 const it = plan.find((x) => x.n === Number(n));
+                const net = it ? netAnticipatedCents(it.totalCents, it.n) : null;
+                const loss = net != null && net < preview;
                 return (
                   <tr key={n} className="border-t border-border">
                     <td className="py-1.5">{n}x</td>
@@ -290,6 +295,7 @@ function InstallmentsTab({ s }: { s: S }) {
                       <input id={`r${n}`} inputMode="decimal" value={rates[n] ?? ""} placeholder="—" onChange={(e) => setRates({ ...rates, [n]: e.target.value })} className="h-9 w-20 rounded-md border border-input bg-card px-2" /></td>
                     <td className="py-1.5">{it ? money(it.perCents) : "—"}</td>
                     <td className="py-1.5 text-muted-foreground">{it ? money(it.totalCents) : "—"}</td>
+                    <td className={`py-1.5 ${loss ? "font-semibold text-destructive" : "text-success-strong"}`}>{net != null ? money(net) : "—"}{loss && <span className="block text-xs font-normal">mínimo {String(breakEvenRate(preview, Number(n))).replace(".", ",")}%</span>}</td>
                   </tr>
                 );
               })}
@@ -301,7 +307,7 @@ function InstallmentsTab({ s }: { s: S }) {
             if (Object.values(parsed).some((v) => !Number.isFinite(v) || v < 0 || v > 100)) return void toast.error("Use percentuais entre 0 e 100.");
             save({ installments_max: max, installment_rates: parsed as never });
           }}>Salvar parcelamento</Button>
-          <Button variant="outline" className="h-11" onClick={() => setRates(Object.fromEntries(Object.entries(DEFAULT_RATES).map(([k, v]) => [k, String(v).replace(".", ",")])))}>Restaurar padrão (23% em 21x, proporcional)</Button>
+          <Button variant="outline" className="h-11" onClick={() => setRates(Object.fromEntries(Object.entries(DEFAULT_RATES).map(([k, v]) => [k, String(v).replace(".", ",")])))}>Usar tabela que cobre taxa + antecipação</Button>
         </div>
       </Box>
     </>
@@ -345,6 +351,61 @@ function MetaTab({ s }: { s: S }) {
           <li>A <strong>compra (Purchase)</strong> vai pelo Pixel e pela API de Conversões, com o mesmo ID para não contar em dobro. Ela é enviada quando o Pix é aprovado ou quando o sinal do pague na entrega é pago.</li>
           <li>Tudo só acontece se o cliente aceitar o aviso de cookies.</li>
         </ul>
+      </Box>
+    </>
+  );
+}
+
+function AlertsTab() {
+  const get = useServerFn(getSaleAlertConfig); const saveFn = useServerFn(saveSaleAlertEmails); const testFn = useServerFn(sendSaleAlertTest);
+  const qc = useQueryClient();
+  const cfg = useQuery({ queryKey: ["admin", "sale-alert"], queryFn: () => get() });
+  const [emails, setEmails] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"" | "save" | "test">("");
+  const value = emails ?? cfg.data?.emails ?? "";
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setBusy("save");
+    try {
+      const r = await saveFn({ data: { emails: value } });
+      if (r.ok) { toast.success(r.emails ? "E-mails salvos." : "Aviso por e-mail desligado."); setEmails(null); qc.invalidateQueries({ queryKey: ["admin", "sale-alert"] }); } else toast.error(r.error);
+    } catch { toast.error("Confira os e-mails."); } finally { setBusy(""); }
+  }
+  async function test() {
+    setBusy("test");
+    try {
+      const r = await testFn();
+      if (r.ok) toast.success(r.sent === 1 ? "E-mail de teste enviado. Confira a caixa de entrada e o spam." : `E-mail de teste enviado para ${r.sent} endereços.`);
+      else toast.error(r.error);
+    }
+    catch { toast.error("Não foi possível enviar o teste."); } finally { setBusy(""); }
+  }
+  return (
+    <>
+      <Box title="Aviso de venda por e-mail">
+        {cfg.isPending ? <div className="h-24 animate-pulse rounded bg-muted" /> : cfg.isError ? <p className="text-sm text-destructive">Não foi possível carregar.</p> : (
+          <>
+            {cfg.data.ready
+              ? <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-success px-3 py-1 text-sm font-semibold text-success-foreground"><CheckCircle2 className="h-4 w-4" aria-hidden />Envio de e-mail ligado</p>
+              : <p className="mb-3 flex items-start gap-2 rounded-md bg-accent p-3 text-sm text-accent-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><strong>Falta um passo para os e-mails saírem:</strong> configurar o domínio de envio no Lovable (no projeto, botão “Configurar domínio de e-mail” no chat, ou More → Emails). O endereço abaixo já fica salvo; quando o domínio estiver ativo, os avisos começam a chegar.</span></p>}
+            <form onSubmit={save} className="space-y-3">
+              <F id="al-em" label="Quem recebe o aviso" hint="Um ou mais e-mails, separados por vírgula (até 5). Vazio = não envia.">
+                <input id="al-em" type="text" inputMode="email" autoComplete="off" value={value} onChange={(e) => setEmails(e.target.value)} placeholder="dono@exemplo.com" className={adminInput} />
+              </F>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" variant="buy" className="h-11" disabled={busy !== ""}>{busy === "save" ? "Salvando..." : "Salvar"}</Button>
+                <Button type="button" variant="outline" className="h-11" disabled={busy !== "" || !cfg.data.ready || !cfg.data.emails || emails != null} onClick={test}>{busy === "test" ? <><Loader2 className="h-4 w-4 animate-spin" />Enviando...</> : "Enviar e-mail de teste"}</Button>
+              </div>
+            </form>
+            <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+              <li>Sai um e-mail quando o <strong>sinal do pague na entrega</strong> é pago e quando uma <strong>venda no Pix ou no cartão</strong> é confirmada pelo Asaas. Também sai quando alguém marca o sinal ou o pagamento como recebido aqui no painel.</li>
+              <li>O e-mail traz o pedido, a moto, o cliente, a cidade, a forma de pagamento, quanto falta receber e o botão para abrir o pedido.</li>
+              <li>Receber o restante na entrega não gera e-mail novo: a venda já foi avisada.</li>
+            </ul>
+          </>
+        )}
+      </Box>
+      <Box title="Alerta com som no painel">
+        <p className="text-sm text-muted-foreground">Com o painel aberto, toca um som e aparece um aviso na tela quando entra um pagamento. Para ligar, toque em <strong>Ativar alertas</strong> (o sino no topo do painel) uma vez em cada aparelho.</p>
       </Box>
     </>
   );

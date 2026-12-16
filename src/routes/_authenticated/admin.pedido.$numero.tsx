@@ -31,7 +31,7 @@ function OrderDetail() {
   }
 
   return (
-    <AdminShell title={`Pedido ${numero}`}>
+    <AdminShell area="pedidos" title={`Pedido ${numero}`}>
       <Link to="/admin/pedidos" className="mb-3 inline-flex h-11 items-center gap-1 text-sm text-link"><ArrowLeft className="h-4 w-4" />Voltar aos pedidos</Link>
       {q.isPending ? <div className="h-60 animate-pulse rounded-lg bg-card" /> : q.isError || !q.data ? <p className="rounded-lg bg-card p-6 shadow-card">Pedido não encontrado.</p> : (() => {
         const o = q.data.order; const st = o.status as OrderStatus;

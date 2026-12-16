@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { anticipationCost, CARD_FEES, netAnticipatedCents } from "@/lib/card-costs";
 import { canTransition, DEFAULT_RATES, depositFor, installmentPlan, paymentAvailability, resolveTarget, sanitizeRates, type PaymentContext } from "@/lib/order-rules";
 import { buildCardBody, buildPixBody, chargeCents, dueDate } from "@/lib/asaas.server";
 import { buildPurchaseEvent, sendPurchase, sha256 } from "@/lib/meta.server";
@@ -23,12 +24,26 @@ describe("sinal do pague na entrega", () => {
 });
 
 describe("parcelamento", () => {
-  it("padrão é proporcional: 23% em 21x ≈ 1,0952% por parcela, 1x à vista", () => {
-    expect(DEFAULT_RATES["1"]).toBe(0); expect(DEFAULT_RATES["2"]).toBe(2.19); expect(DEFAULT_RATES["18"]).toBe(19.71);
+  it("padrão cobre taxa do cartão + antecipação: a loja recebe o preço à vista em qualquer parcela", () => {
     expect(Object.keys(DEFAULT_RATES)).toHaveLength(18);
+    for (const price of [399000, 529000, 799000, 1529000]) {
+      for (const it of installmentPlan(price, DEFAULT_RATES, 18)) expect(netAnticipatedCents(it.totalCents, it.n)).toBeGreaterThanOrEqual(price);
+    }
+  });
+  it("padrão não cobra além do necessário (até R$ 5 acima do preço na moto de referência)", () => {
+    for (const it of installmentPlan(399000, DEFAULT_RATES, 18)) expect(netAnticipatedCents(it.totalCents, it.n) - 399000).toBeLessThan(500);
+  });
+  it("tabela antiga (23% em 21x) dava prejuízo com antecipação", () => {
+    expect(netAnticipatedCents(Math.round(529000 * 1.0219), 2)).toBeLessThan(529000);
+    expect(netAnticipatedCents(Math.round(529000 * 1.1971), 18)).toBeLessThan(529000);
+  });
+  it("antecipação: à vista 1,15% a.m. por 32 dias; 18x 1,6% a.m. pela média de 287 dias", () => {
+    expect(anticipationCost(1)).toBeCloseTo(0.0115 * (32 / 30), 6);
+    expect(anticipationCost(18)).toBeCloseTo(0.016 * (287 / 30), 6);
+    expect(CARD_FEES.feePct(1)).toBe(2.99); expect(CARD_FEES.feePct(6)).toBe(3.49); expect(CARD_FEES.feePct(12)).toBe(3.99); expect(CARD_FEES.feePct(18)).toBe(4.29);
   });
   it("calcula total e parcela em centavos", () => {
-    const plan = installmentPlan(799000, DEFAULT_RATES, 18);
+    const plan = installmentPlan(799000, { "1": 0, "18": 19.71 }, 18);
     expect(plan[0]).toEqual({ n: 1, ratePct: 0, totalCents: 799000, perCents: 799000 });
     const p18 = plan.at(-1)!;
     expect(p18.n).toBe(18); expect(p18.totalCents).toBe(Math.round(799000 * 1.1971)); expect(p18.perCents).toBe(Math.round(p18.totalCents / 18));
