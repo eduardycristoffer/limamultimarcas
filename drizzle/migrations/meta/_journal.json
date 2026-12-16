@@ -36,6 +36,13 @@
       "when": 1797390125967,
       "tag": "0004_add_vendedor_app_role",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797418098283,
+      "tag": "0005_create_visitors_and_clarity",
+      "breakpoints": true
     }
   ]
 }

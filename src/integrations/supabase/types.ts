@@ -317,6 +317,7 @@ export type Database = {
         Row: {
           asaas_env: string
           card_enabled: boolean
+          clarity_id: string
           cod_enabled: boolean
           cod_methods: string[]
           delivery_estimate_text: string
@@ -341,6 +342,7 @@ export type Database = {
         Insert: {
           asaas_env?: string
           card_enabled?: boolean
+          clarity_id?: string
           cod_enabled?: boolean
           cod_methods?: string[]
           delivery_estimate_text?: string
@@ -364,6 +366,7 @@ export type Database = {
         Update: {
           asaas_env?: string
           card_enabled?: boolean
+          clarity_id?: string
           cod_enabled?: boolean
           cod_methods?: string[]
           delivery_estimate_text?: string
@@ -402,6 +405,145 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      visitor_events: {
+        Row: {
+          created_at: string
+          id: number
+          label: string | null
+          path: string | null
+          type: string
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          label?: string | null
+          path?: string | null
+          type: string
+          visitor_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          label?: string | null
+          path?: string | null
+          type?: string
+          visitor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visitor_events_visitor_id_fkey"
+            columns: ["visitor_id"]
+            isOneToOne: false
+            referencedRelation: "visitors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      visitors: {
+        Row: {
+          cep: string | null
+          checkout_step: number | null
+          city: string | null
+          color: string | null
+          complement: string | null
+          contacted_at: string | null
+          contacted_by: string | null
+          created_at: string
+          delivery_method: string | null
+          device: string | null
+          district: string | null
+          email: string | null
+          funnel: number
+          id: string
+          is_staff: boolean
+          landing_path: string | null
+          last_path: string | null
+          last_seen_at: string
+          name: string | null
+          number: string | null
+          order_number: string | null
+          pageviews: number
+          payment_method: string | null
+          phone: string | null
+          product_slug: string | null
+          referrer: string | null
+          seconds: number
+          source: string | null
+          street: string | null
+          uf: string | null
+          utm: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          cep?: string | null
+          checkout_step?: number | null
+          city?: string | null
+          color?: string | null
+          complement?: string | null
+          contacted_at?: string | null
+          contacted_by?: string | null
+          created_at?: string
+          delivery_method?: string | null
+          device?: string | null
+          district?: string | null
+          email?: string | null
+          funnel?: number
+          id: string
+          is_staff?: boolean
+          landing_path?: string | null
+          last_path?: string | null
+          last_seen_at?: string
+          name?: string | null
+          number?: string | null
+          order_number?: string | null
+          pageviews?: number
+          payment_method?: string | null
+          phone?: string | null
+          product_slug?: string | null
+          referrer?: string | null
+          seconds?: number
+          source?: string | null
+          street?: string | null
+          uf?: string | null
+          utm?: NonNullable<Json>
+        }
+        Update: {
+          cep?: string | null
+          checkout_step?: number | null
+          city?: string | null
+          color?: string | null
+          complement?: string | null
+          contacted_at?: string | null
+          contacted_by?: string | null
+          created_at?: string
+          delivery_method?: string | null
+          device?: string | null
+          district?: string | null
+          email?: string | null
+          funnel?: number
+          id?: string
+          is_staff?: boolean
+          landing_path?: string | null
+          last_path?: string | null
+          last_seen_at?: string
+          name?: string | null
+          number?: string | null
+          order_number?: string | null
+          pageviews?: number
+          payment_method?: string | null
+          phone?: string | null
+          product_slug?: string | null
+          referrer?: string | null
+          seconds?: number
+          source?: string | null
+          street?: string | null
+          uf?: string | null
+          utm?: NonNullable<Json>
         }
         Relationships: []
       }
