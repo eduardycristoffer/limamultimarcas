@@ -29,6 +29,13 @@
       "when": 1795925250799,
       "tag": "0003_create_store_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797390125967,
+      "tag": "0004_add_vendedor_app_role",
+      "breakpoints": true
     }
   ]
 }

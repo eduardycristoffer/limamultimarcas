@@ -20,6 +20,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -94,6 +95,7 @@ export type Database = {
           vega_status: string | null
           vega_transaction_token: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           asaas_invoice_url?: string | null
@@ -230,6 +232,7 @@ export type Database = {
           updated_at: string
           vega_checkout_url: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -260,6 +263,7 @@ export type Database = {
           key: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           key: string
@@ -284,6 +288,7 @@ export type Database = {
           store_slug: string | null
           uf: string
         }
+        ComputedFields: never
         Insert: {
           city: string
           created_at?: string
@@ -319,7 +324,7 @@ export type Database = {
           extra_km_price_cents: number | null
           free_shipping_radius_km: number
           id: number
-          installment_rates: Json
+          installment_rates: NonNullable<Json>
           installments_max: number
           meta_pixel_id: string
           meta_test_event_code: string
@@ -332,6 +337,7 @@ export type Database = {
           vega_domain: string
           whatsapp_number: string
         }
+        ComputedFields: never
         Insert: {
           asaas_env?: string
           card_enabled?: boolean
@@ -342,7 +348,7 @@ export type Database = {
           extra_km_price_cents?: number | null
           free_shipping_radius_km?: number
           id?: number
-          installment_rates?: Json
+          installment_rates?: NonNullable<Json>
           installments_max?: number
           meta_pixel_id?: string
           meta_test_event_code?: string
@@ -365,7 +371,7 @@ export type Database = {
           extra_km_price_cents?: number | null
           free_shipping_radius_km?: number
           id?: number
-          installment_rates?: Json
+          installment_rates?: NonNullable<Json>
           installments_max?: number
           meta_pixel_id?: string
           meta_test_event_code?: string
@@ -386,6 +392,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -403,15 +410,16 @@ export type Database = {
           created_at: string
           id: string
           order_number: string | null
-          payload: Json
+          payload: NonNullable<Json>
           result: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           order_number?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           result: string
           source: string
         }
@@ -419,7 +427,7 @@ export type Database = {
           created_at?: string
           id?: string
           order_number?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           result?: string
           source?: string
         }
@@ -447,7 +455,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin"
+      app_role: "admin" | "vendedor"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -575,7 +583,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin"],
+      app_role: ["admin", "vendedor"],
     },
   },
 } as const
