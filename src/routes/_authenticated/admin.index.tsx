@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 function Dashboard() {
   const fn = useServerFn(adminDashboard);
   const me = useMe();
-  const q = useQuery({ queryKey: ["admin", "dashboard"], queryFn: () => fn(), refetchInterval: 30_000, enabled: me.isSuccess });
+  const q = useQuery({ queryKey: ["admin", "dashboard"], queryFn: () => fn(), refetchInterval: 30_000 });
   const isAdmin = me.data ? can(me.data.role, "produtos") : false;
   return (
     <AdminShell area="resumo" title="Resumo">

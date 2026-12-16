@@ -41,21 +41,21 @@ export function AdminShell({ title, area, children }: { title: string; area: Are
       <header className="bg-ink text-ink-foreground">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 md:gap-3">
           <img src={logo.url} alt="Logo Lima Multimarcas" width={36} height={36} className="h-9 w-9 object-contain" />
-          <span className="font-bold">Painel Lima</span>
-          <nav className="ml-4 hidden gap-0.5 md:flex" aria-label="Painel">
+          <span className="whitespace-nowrap font-bold md:hidden xl:inline">Painel Lima</span>
+          <nav className="ml-2 hidden gap-0.5 md:flex xl:ml-4" aria-label="Painel">
             {nav.map((n) => (
-              <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/admin" }} className="rounded-md px-2.5 py-2 text-sm text-ink-muted hover:text-ink-foreground lg:px-3" activeProps={{ className: "bg-ink-foreground/10 text-ink-foreground" }}>{n.label}</Link>
+              <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/admin" }} className="whitespace-nowrap rounded-md px-2.5 py-2 text-sm text-ink-muted hover:text-ink-foreground lg:px-3" activeProps={{ className: "bg-ink-foreground/10 text-ink-foreground" }}><span className="lg:hidden">{n.short}</span><span className="hidden lg:inline">{n.label}</span></Link>
             ))}
           </nav>
           {me.isSuccess ? <PaidAlerts /> : <span className="ml-auto" />}
           {me.data && (
-            <Link to="/admin/conta" title="Minha conta" className="flex h-11 items-center gap-2 rounded-md px-2 text-sm text-ink-muted hover:text-ink-foreground" activeProps={{ className: "text-ink-foreground" }}>
+            <Link to="/admin/conta" title="Minha conta" className="flex h-11 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-ink-muted hover:text-ink-foreground" activeProps={{ className: "text-ink-foreground" }}>
               <CircleUserRound className="h-5 w-5 shrink-0" />
-              <span className="hidden max-w-[11rem] flex-col leading-tight lg:flex"><span className="truncate text-ink-foreground">{me.data.name || me.data.email}</span><span className="text-[11px]">{ROLE_LABEL[me.data.role]}</span></span>
-              <span className="sr-only lg:hidden">Minha conta</span>
+              <span className="hidden max-w-[11rem] flex-col leading-tight xl:flex"><span className="truncate text-ink-foreground">{me.data.name || me.data.email}</span><span className="text-[11px]">{ROLE_LABEL[me.data.role]}</span></span>
+              <span className="sr-only xl:hidden">Minha conta</span>
             </Link>
           )}
-          <button onClick={signOut} className="flex h-11 items-center gap-1 rounded-md px-2 text-sm text-ink-muted hover:text-ink-foreground"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Sair</span><span className="sr-only sm:hidden">Sair</span></button>
+          <button onClick={signOut} title="Sair" className="flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm text-ink-muted hover:text-ink-foreground"><LogOut className="h-4 w-4" /><span className="hidden xl:inline">Sair</span><span className="sr-only xl:hidden">Sair</span></button>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-5">

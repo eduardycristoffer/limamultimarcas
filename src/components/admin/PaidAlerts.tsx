@@ -130,9 +130,9 @@ export function PaidAlerts() {
 
   return (
     <button type="button" onClick={enable} title="Testar o alerta de pagamento"
-      className="ml-auto flex h-11 items-center gap-1.5 rounded-md px-3 text-sm text-ink-muted hover:text-ink-foreground">
+      className="ml-auto flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-ink-muted hover:text-ink-foreground lg:px-3">
       {perm === "granted" ? <BellRing className="h-4 w-4" aria-hidden /> : <Bell className="h-4 w-4" aria-hidden />}
-      <span className="hidden sm:inline">{perm === "granted" ? "Alertas ligados" : "Ativar alertas"}</span>
+      <span className="hidden sm:inline md:hidden lg:inline">{perm === "granted" ? "Alertas ligados" : "Ativar alertas"}</span>
       <span className="sr-only sm:hidden">Alertas de pagamento</span>
     </button>
   );

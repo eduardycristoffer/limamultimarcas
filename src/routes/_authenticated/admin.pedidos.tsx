@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { AdminShell, adminInput, METHOD_LABEL, useMe } from "@/components/admin/AdminShell";
+import { AdminShell, adminInput, METHOD_LABEL } from "@/components/admin/AdminShell";
 import { adminListOrders } from "@/lib/admin.functions";
 import { OrderList } from "@/components/admin/OrderList";
 import { GROUP_LABEL, groupOf, type OrderGroup } from "@/lib/dashboard";
@@ -17,9 +17,8 @@ const METHODS = ["pix", "cartao", "pagar_na_entrega", "pagar_na_loja"];
 
 function Orders() {
   const fn = useServerFn(adminListOrders);
-  const me = useMe();
   const [group, setGroup] = useState<OrderGroup>("todos"); const [method, setMethod] = useState(""); const [q, setQ] = useState("");
-  const query = useQuery({ queryKey: ["admin", "orders", method, q], queryFn: () => fn({ data: { method: method || undefined, q: q.trim() || undefined } }), enabled: me.isSuccess, placeholderData: (prev) => prev });
+  const query = useQuery({ queryKey: ["admin", "orders", method, q], queryFn: () => fn({ data: { method: method || undefined, q: q.trim() || undefined } }), placeholderData: (prev) => prev });
   const rows = useMemo(() => query.data ?? [], [query.data]);
   const counts = useMemo(() => {
     const c: Record<OrderGroup, number> = { todos: rows.length, a_pagar: 0, a_entregar: 0, concluidos: 0, perdidos: 0 };
