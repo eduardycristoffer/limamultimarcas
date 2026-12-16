@@ -18,6 +18,7 @@ import { Toaster } from "@/components/ui/sonner";
 import logo from "@/assets/logo-lima.png.asset.json";
 import { LocationSheetHost } from "@/components/ml/LocationSheet";
 import { ConsentBanner } from "@/components/ml/ConsentBanner";
+import { WhatsAppFab } from "@/components/ml/WhatsAppFab";
 import { startDeliveryLocation } from "@/lib/location";
 import { captureFbclid, track } from "@/lib/meta-pixel";
 
@@ -143,6 +144,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <LocationSheetHost />
+      <WhatsAppFab />
       <ConsentBanner />
       <Toaster />
     </QueryClientProvider>
