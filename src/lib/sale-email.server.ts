@@ -26,12 +26,10 @@ export async function sendSaleAlertEmail(
           ? 'O destinatário está com o recebimento bloqueado.'
           : 'O envio foi agendado, mas este aviso não usa agendamento.',
     }
-  } catch (error) {
+  } catch {
     return {
       ok: false,
-      error: error instanceof Error && error.message
-        ? error.message
-        : 'Não foi possível enviar o aviso de venda.',
+      error: 'Não foi possível enviar o aviso de venda.',
     }
   }
 }
