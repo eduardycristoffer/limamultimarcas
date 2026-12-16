@@ -63,11 +63,14 @@ export function buildPixBody(o: OrderRow, customerId: string) {
   return { customer: customerId, billingType: "PIX", value: reais(chargeCents(o)), dueDate: dueDate(1), description: chargeDescription(o).slice(0, 500), externalReference: o.order_number };
 }
 
-/** Cartão: `totalCents` já inclui o acréscimo do parcelamento escolhido. */
-export function buildCardBody(o: OrderRow, customerId: string, installments: number, totalCents: number, successUrl: string) {
+/**
+ * Cartão: `totalCents` já inclui o acréscimo do parcelamento escolhido.
+ * `successUrl` (opcional) traz o cliente de volta ao pedido depois de pagar.
+ */
+export function buildCardBody(o: OrderRow, customerId: string, installments: number, totalCents: number, successUrl?: string | null) {
   const common = {
     customer: customerId, billingType: "CREDIT_CARD", dueDate: dueDate(1), description: chargeDescription(o).slice(0, 500), externalReference: o.order_number,
-    callback: { successUrl: successUrl.slice(0, 255), autoRedirect: true },
+    ...(successUrl ? { callback: { successUrl: successUrl.slice(0, 255), autoRedirect: true } } : {}),
   };
   return installments > 1 ? { ...common, installmentCount: installments, totalValue: reais(totalCents) } : { ...common, value: reais(totalCents) };
 }
@@ -98,9 +101,24 @@ export async function createPixCharge(cfg: AsaasConfig, o: OrderRow, f: typeof f
 
 export type CardCharge = { paymentId: string; invoiceUrl: string };
 
+/**
+ * O Asaas só aceita o retorno ao site (callback.successUrl) se o domínio estiver cadastrado na conta
+ * (Configurações da conta → Informações → Site). Sem ele, recusa a cobrança inteira.
+ */
+export const isCallbackDomainError = (e: unknown) => e instanceof AsaasError && /dom[ií]nio|successUrl|callback/i.test(e.message);
+
 export async function createCardCharge(cfg: AsaasConfig, o: OrderRow, installments: number, totalCents: number, successUrl: string, f: typeof fetch = fetch): Promise<CardCharge> {
   const customer = await findOrCreateCustomer(cfg, o, f);
-  const pay = await call(cfg, "/payments", { method: "POST", body: buildCardBody(o, customer, installments, totalCents, successUrl) }, f);
+  let pay: Json;
+  try {
+    pay = await call(cfg, "/payments", { method: "POST", body: buildCardBody(o, customer, installments, totalCents, successUrl) }, f);
+  } catch (e) {
+    if (!isCallbackDomainError(e)) throw e;
+    // Sem o domínio cadastrado no Asaas: cobra mesmo assim, só sem a volta automática ao site.
+    // O aviso (webhook) continua marcando o pedido como pago.
+    console.warn("asaas: site não cadastrado na conta; cartão sem retorno automático");
+    pay = await call(cfg, "/payments", { method: "POST", body: buildCardBody(o, customer, installments, totalCents, null) }, f);
+  }
   const id = String(pay["id"] ?? ""), url = typeof pay["invoiceUrl"] === "string" ? pay["invoiceUrl"] : "";
   if (!id || !url) throw new AsaasError("cobrança de cartão sem link", 500);
   return { paymentId: id, invoiceUrl: url };
