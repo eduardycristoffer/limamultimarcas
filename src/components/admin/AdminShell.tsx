@@ -45,14 +45,14 @@ export function AdminShell({ title, area, children }: { title: string; area: Are
           <span className="whitespace-nowrap font-bold md:hidden xl:inline">Painel Lima</span>
           <nav className="ml-2 hidden gap-0.5 md:flex xl:ml-4" aria-label="Painel">
             {nav.map((n) => (
-              <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/admin" }} className="whitespace-nowrap rounded-md px-2.5 py-2 text-sm text-ink-muted hover:text-ink-foreground lg:px-3" activeProps={{ className: "bg-ink-foreground/10 text-ink-foreground" }}><span className="lg:hidden">{n.short}</span><span className="hidden lg:inline">{n.label}</span></Link>
+              <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/admin" }} className="whitespace-nowrap rounded-md px-2.5 py-2 text-sm text-ink-muted hover:text-ink-foreground lg:px-3" activeProps={{ className: "bg-ink-foreground/10 text-ink-foreground" }}><span title={n.label}>{n.short}</span></Link>
             ))}
           </nav>
           {me.isSuccess ? <PaidAlerts /> : <span className="ml-auto" />}
           {me.data && (
             <Link to="/admin/conta" title="Minha conta" className="flex h-11 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-ink-muted hover:text-ink-foreground" activeProps={{ className: "text-ink-foreground" }}>
               <CircleUserRound className="h-5 w-5 shrink-0" />
-              <span className="hidden max-w-[11rem] flex-col leading-tight xl:flex"><span className="truncate text-ink-foreground">{me.data.name || me.data.email}</span><span className="text-[11px]">{ROLE_LABEL[me.data.role]}</span></span>
+              <span className="hidden max-w-[9rem] flex-col leading-tight xl:flex"><span className="truncate text-ink-foreground">{me.data.name || me.data.email}</span><span className="text-[11px]">{ROLE_LABEL[me.data.role]}</span></span>
               <span className="sr-only xl:hidden">Minha conta</span>
             </Link>
           )}
