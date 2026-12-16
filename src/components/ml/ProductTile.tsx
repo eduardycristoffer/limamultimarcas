@@ -35,7 +35,7 @@ export function ProductTile({ p, rail = false }: { p: LiveProduct; rail?: boolea
           {max && max.n > 1 && (
             <p className="mt-1.5 leading-tight">
               <span className={cn("block whitespace-nowrap font-semibold tracking-tight text-success-strong", rail ? "text-[14px]" : "text-[15px]")}>{max.n}x {moneyCents(max.perCents)}</span>
-              <span className="block whitespace-nowrap text-[11px] text-muted-foreground">Total no cartão {moneyCents(max.totalCents)}</span>
+              <span className="block text-[11px] leading-snug text-muted-foreground">Total {moneyCents(max.totalCents)} no cartão</span>
             </p>
           )}
           {p.stock < 1 ? <p className="mt-2 text-[13px] font-semibold text-muted-foreground">Esgotado</p> : (
