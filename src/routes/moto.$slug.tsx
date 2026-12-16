@@ -15,6 +15,7 @@ import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import logo from "@/assets/logo-lima.png.asset.json";
 import { getProduct } from "@/data/products";
+import { googleReviews, googleReviewsCheckedAt } from "@/data/google-reviews";
 import { store, storeAddressLine, storeMapsUrl } from "@/config/store";
 import { cardPlan, catalogQuery, mergeCatalog, settingsQuery, useProducts, useSettings, type LiveProduct } from "@/lib/api";
 import type { MarketplaceReviews, ProductColor } from "@/data/products";
@@ -133,6 +134,8 @@ function ProductPage() {
                 <Reviews r={p.reviews} name={p.name} />
           </>
         )}
+
+        {p.storeReviews && <StoreReviews name={p.name} />}
 
         <HowToBuy p={p} />
 
@@ -342,6 +345,42 @@ function Stars({ value, size = "h-3.5 w-3.5" }: { value: number; size?: string }
         );
       })}
     </span>
+  );
+}
+
+/** Avaliações das lojas no Google. Falam do atendimento, não do modelo, e a página diz isso. */
+function StoreReviews({ name }: { name: string }) {
+  return (
+    <section id="google" className="surface mx-3 mt-3 scroll-mt-28 px-5 py-6 md:mx-0 md:mt-4 md:rounded-[28px] md:px-8 md:py-8">
+      <h2 className="headline text-[24px] md:text-[30px]">Nossas lojas no Google</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">
+        O que clientes escreveram sobre o atendimento das lojas. Não são avaliações da {name}. Conferido em {googleReviewsCheckedAt}.
+      </p>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {googleReviews.map((s) => (
+          <article key={s.store} className="flex flex-col rounded-2xl bg-surface p-4">
+            <h3 className="text-[15px] font-semibold">{s.store}</h3>
+            <p className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+              <span className="text-[22px] font-semibold text-foreground">{s.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span>
+              <Stars value={s.rating} size="h-4 w-4" />
+              <span>{s.total} avaliações</span>
+            </p>
+            <ul className="mt-3 space-y-3">
+              {s.comments.map((c) => (
+                <li key={c.author} className="border-t border-line pt-3">
+                  <Stars value={c.stars} />
+                  <p className="mt-1 text-[14px] leading-snug">{c.text}</p>
+                  <p className="mt-1 text-[12px] text-muted-foreground">{c.author}, no Google</p>
+                </li>
+              ))}
+            </ul>
+            <a href={s.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center text-[14px] text-link hover:underline">
+              Ver todas no Google<ChevronRight className="h-4 w-4" aria-hidden />
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 

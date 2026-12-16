@@ -24,6 +24,8 @@ export type Product = {
   colors?: ProductColor[];
   /** Opiniões do MESMO modelo no Mercado Livre (página de catálogo, compradores de várias lojas). */
   reviews?: MarketplaceReviews;
+  /** Mostra na página as avaliações das lojas no Google (src/data/google-reviews.ts). */
+  storeReviews?: boolean;
 };
 
 export type ProductColor = { name: string; hex: string; photos?: string[] };
@@ -83,6 +85,7 @@ export const products: Product[] = [
   {
     slug: "cappuccino",
     name: "Cappuccino",
+    storeReviews: true,
     title: "Scooter Elétrica Cappuccino Retrô Até 70 km com Baú",
     category: "Scooters elétricas",
     price: 799000,
