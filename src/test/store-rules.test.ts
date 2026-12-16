@@ -49,7 +49,11 @@ describe("webhook Asaas", () => {
   });
   it("lê o corpo do webhook", () => {
     const w = parseAsaasWebhook({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1", externalReference: "LM-AAA", value: 300, status: "RECEIVED" } });
-    expect(w).toEqual({ eventId: "evt_1", event: "PAYMENT_RECEIVED", paymentId: "pay_1", externalReference: "LM-AAA", valueCents: 30000, status: "RECEIVED" });
+    expect(w).toEqual({ eventId: "evt_1", event: "PAYMENT_RECEIVED", paymentId: "pay_1", externalReference: "LM-AAA", valueCents: 30000, status: "RECEIVED", installmentGroup: null, billingType: null });
+  });
+  it("lê a parcela do cartão", () => {
+    const w = parseAsaasWebhook({ event: "PAYMENT_CONFIRMED", payment: { id: "pay_2", externalReference: "LM-AAA", value: 351.81, billingType: "CREDIT_CARD", installment: "grupo-1" } });
+    expect(w).toMatchObject({ paymentId: "pay_2", valueCents: 35181, installmentGroup: "grupo-1", billingType: "CREDIT_CARD" });
   });
   it("corpo estranho não quebra", () => expect(parseAsaasWebhook(null)).toMatchObject({ event: null, paymentId: null }));
 });

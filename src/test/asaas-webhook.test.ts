@@ -75,3 +75,37 @@ describe("Pix de teste do painel", () => {
     expect(events[0]).toMatchObject({ result: "teste", order_number: "TESTE-ABC123" });
   });
 });
+
+describe("cartão parcelado (uma cobrança por parcela no Asaas)", () => {
+  const TOKEN = "segredo-com-mais-de-32-caracteres-123";
+  // Pedido real LM-X5PLH7: R$ 5.290 em 18x de R$ 351,81 (R$ 6.332,58 com acréscimo).
+  const card = { order_number: "LM-X5PLH7", asaas_payment_id: "pay_p1", payment_method: "cartao", installment_count: 18, deposit_cents: 0, total_cents: 529000, status: "aguardando_pagamento" };
+  const parcela = (event: string, id: string, value = 351.81, extra: Record<string, unknown> = {}) =>
+    ({ id: "evt", event, payment: { id, externalReference: "LM-X5PLH7", value, billingType: "CREDIT_CARD", installment: "grupo-1", ...extra } });
+
+  it("a 1ª parcela confirmada marca o pedido como pago", async () => {
+    const { d, applied } = deps([card]);
+    const r = await handleAsaasWebhook(TOKEN, parcela("PAYMENT_CONFIRMED", "pay_p1"), d);
+    expect(r.result).toBe("aplicado"); expect(applied[0]!.to).toBe("pago");
+  });
+  it("as outras parcelas também são do pedido (não viram 'outra cobrança')", async () => {
+    const { d, applied } = deps([card]);
+    const r = await handleAsaasWebhook(TOKEN, parcela("PAYMENT_CONFIRMED", "pay_p7"), d);
+    expect(r.result).toBe("aplicado"); expect(applied[0]!.order).toMatchObject({ order_number: "LM-X5PLH7" });
+  });
+  it("parcela que não fecha o preço da moto não confirma", async () => {
+    const { d, applied } = deps([card]);
+    const r = await handleAsaasWebhook(TOKEN, parcela("PAYMENT_CONFIRMED", "pay_p1", 100), d);
+    expect(r.result).toBe("valor_divergente"); expect(applied).toHaveLength(0);
+  });
+  it("pedido que trocou para pagar na entrega ignora as parcelas antigas", async () => {
+    const { d, applied } = deps([{ ...card, payment_method: "pagar_na_entrega", asaas_payment_id: "pay_pix" }]);
+    const r = await handleAsaasWebhook(TOKEN, parcela("PAYMENT_CONFIRMED", "pay_p1"), d);
+    expect(r.result).toBe("outra_cobranca"); expect(applied).toHaveLength(0);
+  });
+  it("Pix sem parcelas continua exigindo o valor inteiro", async () => {
+    const { d, applied } = deps([{ ...card, payment_method: "pix", installment_count: null }]);
+    const r = await handleAsaasWebhook(TOKEN, { id: "evt", event: "PAYMENT_RECEIVED", payment: { id: "pay_p1", externalReference: "LM-X5PLH7", value: 351.81, billingType: "PIX" } }, d);
+    expect(r.result).toBe("valor_divergente"); expect(applied).toHaveLength(0);
+  });
+});

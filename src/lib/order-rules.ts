@@ -87,7 +87,7 @@ export const canTransition = (from: OrderStatus, to: OrderStatus) => from !== to
 /** Status em que o cliente ainda precisa pagar um Pix. */
 export const AWAITING_PIX: OrderStatus[] = ["aguardando_pagamento", "aguardando_sinal"];
 
-export type AsaasWebhookInfo = { eventId: string | null; event: string | null; paymentId: string | null; externalReference: string | null; valueCents: number | null; status: string | null };
+export type AsaasWebhookInfo = { eventId: string | null; event: string | null; paymentId: string | null; externalReference: string | null; valueCents: number | null; status: string | null; installmentGroup: string | null; billingType: string | null };
 /** Lê o corpo do webhook do Asaas ({ id, event, payment: { id, externalReference, value, status } }). */
 export function parseAsaasWebhook(raw: unknown): AsaasWebhookInfo {
   const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -97,6 +97,8 @@ export function parseAsaasWebhook(raw: unknown): AsaasWebhookInfo {
   return {
     eventId: str(p["id"]), event: str(p["event"]), paymentId: str(pay["id"]), externalReference: str(pay["externalReference"]),
     valueCents: Number.isFinite(value) ? Math.round(value * 100) : null, status: str(pay["status"]),
+    // Cartão parcelado: o Asaas cria uma cobrança por parcela, todas com o mesmo `installment`.
+    installmentGroup: str(pay["installment"]), billingType: str(pay["billingType"]),
   };
 }
 
