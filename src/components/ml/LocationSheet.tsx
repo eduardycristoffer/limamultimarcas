@@ -49,7 +49,7 @@ function LocationForm({ onDone }: { onDone: () => void }) {
         <DrawerDescription>Informe seu CEP para ver o frete e o prazo: {s.delivery_estimate_text} onde entregamos.</DrawerDescription>
       </DrawerHeader>
       {loc && (
-        <p className="mb-4 flex items-start gap-2 rounded-2xl bg-surface p-4 text-sm">
+        <p data-clarity-mask="true" className="mb-4 flex items-start gap-2 rounded-2xl bg-surface p-4 text-sm">
           {loc.source === "ip" ? <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-link" /> : <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-link" />}
           <span>{loc.source === "ip" ? <>Pelo seu acesso, parece que você está em <strong>{placeLabel(loc)}</strong>. Confirme com o CEP.</> : <>Enviando para <strong>{loc.street ? `${loc.street}, ` : ""}{placeLabel(loc)}</strong></>}</span>
         </p>

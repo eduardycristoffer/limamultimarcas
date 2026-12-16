@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeDollarSign, CircleUserRound, LayoutDashboard, LogOut, Package, Settings, ShoppingBag, Users } from "lucide-react";
+import { BadgeDollarSign, CircleUserRound, LayoutDashboard, LogOut, Package, Settings, ShoppingBag, UserSearch, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import logo from "@/assets/logo-lima.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,13 +11,14 @@ import { PaidAlerts } from "./PaidAlerts";
 
 const NAV = [
   { to: "/admin", label: "Resumo", short: "Resumo", icon: LayoutDashboard, area: "resumo" },
+  { to: "/admin/leads", label: "Leads", short: "Leads", icon: UserSearch, area: "leads" },
   { to: "/admin/pedidos", label: "Pedidos", short: "Pedidos", icon: ShoppingBag, area: "pedidos" },
   { to: "/admin/vendas", label: "Vendas na loja", short: "Vendas", icon: BadgeDollarSign, area: "vendas" },
   { to: "/admin/produtos", label: "Produtos", short: "Produtos", icon: Package, area: "produtos" },
   { to: "/admin/usuarios", label: "Usuários", short: "Usuários", icon: Users, area: "usuarios" },
   { to: "/admin/configuracoes", label: "Configurações", short: "Ajustes", icon: Settings, area: "configuracoes" },
 ] as const satisfies readonly { to: string; label: string; short: string; icon: unknown; area: Area }[];
-const COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6" };
+const COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6", 7: "grid-cols-7" };
 
 /** Quem está logado no painel (nome, e-mail e nível). Compartilhado entre as telas. */
 export function useMe() {
@@ -37,7 +38,7 @@ export function AdminShell({ title, area, children }: { title: string; area: Are
     navigate({ to: "/admin/login", replace: true });
   }
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-0">
+    <div className="min-h-screen bg-background pb-20 md:pb-0" data-clarity-mask="true">
       <header className="bg-ink text-ink-foreground">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 md:gap-3">
           <img src={logo.url} alt="Logo Lima Multimarcas" width={36} height={36} className="h-9 w-9 object-contain" />
@@ -62,7 +63,7 @@ export function AdminShell({ title, area, children }: { title: string; area: Are
         <h1 className="mb-4 text-2xl font-bold">{title}</h1>
         {me.isPending ? <div className="h-40 animate-pulse rounded-lg bg-card" />
           : me.isError ? <div className="rounded-lg bg-card p-6 shadow-card"><p className="font-semibold">Acesso negado.</p><p className="text-sm text-muted-foreground">Esta conta não tem acesso ao painel. Peça a um administrador da loja para liberar.</p></div>
-          : !allowed ? <div className="rounded-lg bg-card p-6 shadow-card"><p className="font-semibold">Só para administradores.</p><p className="text-sm text-muted-foreground">O seu acesso é de {ROLE_LABEL[me.data.role].toLowerCase()}: resumo, pedidos e vendas na loja.</p></div>
+          : !allowed ? <div className="rounded-lg bg-card p-6 shadow-card"><p className="font-semibold">Só para administradores.</p><p className="text-sm text-muted-foreground">O seu acesso é de {ROLE_LABEL[me.data.role].toLowerCase()}: resumo, leads, pedidos e vendas na loja.</p></div>
           : children}
       </main>
       {nav.length > 0 && (

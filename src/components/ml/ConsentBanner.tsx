@@ -3,17 +3,23 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { settingsQuery } from "@/lib/api";
 import { loadPixel, setConsent, useConsent } from "@/lib/meta-pixel";
+import { loadClarity } from "@/lib/clarity";
 
 /**
- * Aviso de cookies (LGPD). Só aparece quando há um Pixel da Meta configurado no painel.
- * O Pixel só é carregado depois do "Aceitar".
+ * Aviso de cookies (LGPD). Só aparece quando há Pixel da Meta ou Clarity configurado no painel.
+ * Os dois só são carregados depois do "Aceitar".
  */
 export function ConsentBanner() {
   const { data: s } = useQuery(settingsQuery);
   const consent = useConsent();
   const pixelId = s?.meta_pixel_id ?? "";
-  useEffect(() => { if (pixelId && consent === "granted") loadPixel(pixelId); }, [pixelId, consent]);
-  if (!pixelId || consent !== null) return null;
+  const clarityId = s?.clarity_id ?? "";
+  useEffect(() => {
+    if (consent !== "granted") return;
+    if (pixelId) loadPixel(pixelId);
+    if (clarityId) loadClarity(clarityId);
+  }, [pixelId, clarityId, consent]);
+  if ((!pixelId && !clarityId) || consent !== null) return null;
   return (
     <div role="region" aria-label="Aviso de cookies" className="fixed inset-x-2 bottom-[72px] z-40 mx-auto max-w-lg rounded-md bg-card p-4 text-[13px] shadow-[0_8px_30px_rgba(0,0,0,0.25)] md:bottom-4">
       <p>Usamos cookies para medir nossos anúncios e melhorar sua experiência. Veja a <Link to="/privacidade" className="text-link">política de privacidade</Link>.</p>

@@ -142,6 +142,7 @@ export const adminSaveSettings = createServerFn({ method: "POST" }).middleware([
       .refine((r) => Object.keys(r).every((k) => Number(k) >= 1 && Number(k) <= 24), "Parcelas de 1 a 24"),
     meta_pixel_id: z.string().trim().regex(/^\d{0,20}$/, "O ID do Pixel tem só números"),
     meta_test_event_code: z.string().trim().max(40),
+    clarity_id: z.string().trim().regex(/^[a-z0-9]{0,20}$/i, "O ID do Clarity tem só letras e números"),
   }).partial().parse(d))
   .handler(async ({ data, context }) => {
     const patch = { ...data, ...(data.site_url !== undefined ? { site_url: data.site_url.replace(/\/+$/, "") } : {}), updated_at: new Date().toISOString() };
@@ -402,3 +403,66 @@ export const sendSaleAlertTest = createServerFn({ method: "POST" }).middleware([
   const failed = results.find((r) => !r.ok);
   return failed ? { ok: false as const, error: failed.error ?? "O e-mail não saiu." } : { ok: true as const, sent: emails.length };
 });
+
+/* ---------- Leads e visitantes ---------- */
+
+const LEAD_COLS = "id, created_at, last_seen_at, source, utm, device, city, uf, country, is_staff, interacted, automated, funnel, seconds, pageviews, name, email, phone, cep, street, number, complement, district, product_slug, color, delivery_method, payment_method, checkout_step, order_number, contacted_at, contacted_by";
+
+export const adminLeads = createServerFn({ method: "POST" }).middleware([requireStaff])
+  .inputValidator((d: unknown) => z.object({ days: z.union([z.literal(1), z.literal(7), z.literal(30)]) }).parse(d))
+  .handler(async ({ data }) => {
+    const db = await serviceDb();
+    const { startOfDayBrasilia, summarizeVisitors } = await import("./visitor-rules");
+    const now = Date.now();
+    const since = data.days === 1 ? startOfDayBrasilia(now) : new Date(now - data.days * 86400_000).toISOString();
+    const page = 1000, max = 20;
+    const rows: Parameters<typeof summarizeVisitors>[0][number][] = [];
+    for (let i = 0; i < max; i++) {
+      const r = await db.from("visitors").select("source, utm, funnel, interacted, automated, is_staff, country, phone, email, last_seen_at")
+        .gte("last_seen_at", since).order("last_seen_at", { ascending: false }).range(i * page, i * page + page - 1);
+      if (r.error) throw new Error("Erro ao carregar os visitantes.");
+      rows.push(...r.data);
+      if (r.data.length < page) break;
+    }
+    const [toCall, recent, errors] = await Promise.all([
+      db.from("visitors").select(LEAD_COLS).gte("last_seen_at", since).is("order_number", null).or("phone.not.is.null,email.not.is.null").order("last_seen_at", { ascending: false }).limit(100),
+      db.from("visitors").select(LEAD_COLS).gte("last_seen_at", since).order("last_seen_at", { ascending: false }).limit(50),
+      db.from("visitor_events").select("visitor_id, label").eq("type", "error").gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
+    ]);
+    if (toCall.error || recent.error || errors.error) throw new Error("Erro ao carregar os visitantes.");
+    const problems = new Map<string, Set<string>>();
+    for (const e of errors.data) { const k = e.label ?? "Erro"; problems.set(k, (problems.get(k) ?? new Set()).add(e.visitor_id)); }
+    return {
+      now, summary: summarizeVisitors(rows, now), truncated: rows.length >= page * max,
+      toCall: toCall.data, recent: recent.data,
+      problems: [...problems].map(([label, who]) => ({ label, people: who.size })).sort((a, b) => b.people - a.people).slice(0, 8),
+    };
+  });
+
+const visitorInput = (d: unknown) => z.object({ id: z.string().uuid() }).parse(d);
+
+export const adminVisitorEvents = createServerFn({ method: "POST" }).middleware([requireStaff])
+  .inputValidator(visitorInput)
+  .handler(async ({ data }) => {
+    const db = await serviceDb();
+    const r = await db.from("visitor_events").select("id, created_at, type, path, label").eq("visitor_id", data.id).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(300);
+    if (r.error) throw new Error("Erro ao carregar a jornada.");
+    return r.data;
+  });
+
+export const adminMarkContacted = createServerFn({ method: "POST" }).middleware([requireStaff])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), contacted: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await serviceDb();
+    const { error } = await db.from("visitors").update({ contacted_at: data.contacted ? new Date().toISOString() : null, contacted_by: data.contacted ? actorEmail(context.claims) : null }).eq("id", data.id);
+    return { ok: !error };
+  });
+
+/** Apaga o visitante e a jornada dele (pedido de exclusão de dados, ou teste). */
+export const adminDeleteVisitor = createServerFn({ method: "POST" }).middleware([requireAdmin])
+  .inputValidator(visitorInput)
+  .handler(async ({ data }) => {
+    const db = await serviceDb();
+    const { error } = await db.from("visitors").delete().eq("id", data.id);
+    return { ok: !error };
+  });

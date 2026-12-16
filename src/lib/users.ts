@@ -4,11 +4,11 @@ export const ROLES: PanelRole[] = ["admin", "vendedor"];
 export const ROLE_LABEL: Record<PanelRole, string> = { admin: "Administrador", vendedor: "Vendedor" };
 export const ROLE_HINT: Record<PanelRole, string> = {
   admin: "Acesso total: pedidos, produtos, preços, configurações e usuários.",
-  vendedor: "Vê o resumo, cuida dos pedidos e lança vendas da loja. Não muda preço, estoque, configurações nem usuários.",
+  vendedor: "Vê o resumo e os leads, cuida dos pedidos e lança vendas da loja. Não muda preço, estoque, configurações nem usuários.",
 };
 
-export type Area = "resumo" | "pedidos" | "vendas" | "produtos" | "configuracoes" | "usuarios" | "conta";
-const VENDEDOR_AREAS: Area[] = ["resumo", "pedidos", "vendas", "conta"];
+export type Area = "resumo" | "leads" | "pedidos" | "vendas" | "produtos" | "configuracoes" | "usuarios" | "conta";
+const VENDEDOR_AREAS: Area[] = ["resumo", "leads", "pedidos", "vendas", "conta"];
 /** O que cada nível pode abrir no painel. O servidor confere de novo em cada função. */
 export const can = (role: PanelRole, area: Area) => role === "admin" || VENDEDOR_AREAS.includes(area);
 

@@ -30,7 +30,7 @@ function SettingsPage() {
             <TabsTrigger value="pag" className="h-11 flex-1">Pagamentos</TabsTrigger>
             <TabsTrigger value="parc" className="h-11 flex-1">Sinal e parcelas</TabsTrigger>
             <TabsTrigger value="frete" className="h-11 flex-1">Frete e loja</TabsTrigger>
-            <TabsTrigger value="meta" className="h-11 flex-1">Meta</TabsTrigger>
+            <TabsTrigger value="meta" className="h-11 flex-1">Meta e gravação</TabsTrigger>
             <TabsTrigger value="avisos" className="h-11 flex-1">Avisos</TabsTrigger>
           </TabsList>
           <TabsContent value="asaas"><AsaasTab siteUrl={q.data.site_url} /></TabsContent>
@@ -321,6 +321,7 @@ function MetaTab({ s }: { s: S }) {
   const m = useQuery({ queryKey: ["admin", "meta"], queryFn: () => status() });
   const [pixel, setPixel] = useState(s.meta_pixel_id);
   const [test, setTest] = useState(s.meta_test_event_code);
+  const [clarity, setClarity] = useState(s.clarity_id);
   const [token, setToken] = useState("");
   const [replacing, setReplacing] = useState(false);
   return (
@@ -351,6 +352,13 @@ function MetaTab({ s }: { s: S }) {
           <li>A <strong>compra (Purchase)</strong> vai pelo Pixel e pela API de Conversões, com o mesmo ID para não contar em dobro. Ela é enviada quando o Pix é aprovado ou quando o sinal do pague na entrega é pago.</li>
           <li>Tudo só acontece se o cliente aceitar o aviso de cookies.</li>
         </ul>
+      </Box>
+      <Box title="Gravação de tela e mapa de calor (Microsoft Clarity)">
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">É gratuito. Crie um projeto em <a href="https://clarity.microsoft.com" target="_blank" rel="noreferrer" className="text-link underline">clarity.microsoft.com</a> com o endereço da loja, copie o “Project ID” e cole aqui. Grava só quem aceita os cookies, sem o que a pessoa digita.</p>
+          <F id="cl" label="ID do projeto no Clarity" hint="Em Settings → Overview, no projeto. Vazio = desligado."><input id="cl" value={clarity} onChange={(e) => setClarity(e.target.value.replace(/[^a-z0-9]/gi, ""))} className={adminInput} /></F>
+          <Button variant="buy" className="h-11" onClick={() => save({ clarity_id: clarity.trim() })}>Salvar</Button>
+        </div>
       </Box>
     </>
   );

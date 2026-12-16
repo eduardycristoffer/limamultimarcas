@@ -43,6 +43,8 @@ export type PublicSettings = {
   installments_max: number;
   installment_rates: InstallmentRates;
   meta_pixel_id: string;
+  /** Projeto do Microsoft Clarity (gravação de tela). */
+  clarity_id: string;
   /** Endereço público do site (para links absolutos de compartilhamento). */
   site_url: string;
 };
@@ -57,7 +59,7 @@ export const getPublicSettings = createServerFn({ method: "GET" }).handler(async
     pix_available: s.pix_enabled && ready, card_enabled: s.card_enabled && ready, cod_enabled: s.cod_enabled, cod_methods: s.cod_methods,
     deposit_cents: s.deposit_cents, deposit_available: ready,
     installments_max: s.installments_max, installment_rates: sanitizeRates(s.installment_rates),
-    meta_pixel_id: s.meta_pixel_id,
+    meta_pixel_id: s.meta_pixel_id, clarity_id: s.clarity_id,
     site_url: s.site_url.replace(/\/+$/, ""),
   };
 });

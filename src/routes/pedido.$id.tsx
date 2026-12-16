@@ -68,7 +68,7 @@ function OrderPage() {
   }, [order]);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" data-clarity-mask="true">
       <TopBar variant="page" promise={false} />
       <main className="mx-auto max-w-2xl space-y-3 p-3 md:py-6">
         {order === undefined && <div className="h-72 animate-pulse rounded-md bg-card" aria-label="Carregando pedido" />}

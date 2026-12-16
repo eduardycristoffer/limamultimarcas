@@ -17,6 +17,7 @@ import { locationFromQuote, setDeliveryLocation, useDeliveryLocation, useNearest
 import { fbIds, getConsent, track } from "@/lib/meta-pixel";
 import { getStore, stores, storeAddressLine } from "@/config/store";
 import { cn } from "@/lib/utils";
+import { flush, logEvent, saveLead } from "@/lib/visitor";
 
 type DeliveryMethod = "full" | "pickup";
 
@@ -90,6 +91,9 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 const input = "h-12 w-full rounded-xl border border-input bg-card px-4 text-[16px] transition-shadow placeholder:text-muted-foreground/70 focus:border-foreground/40 focus:outline-none focus:ring-4 focus:ring-black/5";
 const STEPS = ["Identificação", "Entrega", "Pagamento"] as const;
+/** Nomes que aparecem na jornada do visitante, no painel. Só o nome do campo, nunca o que foi digitado. */
+const FIELD_NAMES: Record<string, string> = { email: "o e-mail", name: "o nome", cpf: "o CPF", phone: "o celular", cep: "o CEP", street: "a rua", number: "o número", complement: "o complemento", district: "o bairro" };
+const PAY_NAMES: Record<PaymentMethod, string> = { pix: "Pix", cartao: "cartão", pagar_na_entrega: "pagar na entrega", pagar_na_loja: "pagar na loja" };
 
 function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveProduct; qty: number; color: string | null; preferCod: boolean }) {
   const s = useSettings();
@@ -109,7 +113,7 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   const [simN, setSimN] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const { register, handleSubmit, trigger, setValue, watch, formState: { errors } } = useForm<Form>({ resolver: zodResolver(schema), mode: "onBlur" });
+  const { register, handleSubmit, trigger, setValue, getValues, watch, formState: { errors } } = useForm<Form>({ resolver: zodResolver(schema), mode: "onBlur" });
   const v = watch();
   const stepRefs = useRef<(HTMLElement | null)[]>([]);
   const firstRender = useRef(true);
@@ -122,6 +126,25 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
     if (firstRender.current) { firstRender.current = false; return; }
     stepRefs.current[step]?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [step]);
+
+  // Guarda o contato enquanto a pessoa digita, mesmo que ela desista. O CPF fica de fora.
+  useEffect(() => {
+    if (!v.name && !v.email && !v.phone) return;
+    saveLead({
+      name: v.name, email: v.email, phone: v.phone, cep: v.cep, street: v.street, number: v.number, complement: v.complement,
+      district: v.district, city: v.city, uf: v.uf, product_slug: p.slug, color: color ?? undefined,
+      delivery_method: delivery, payment_method: payment ?? undefined, checkout_step: step,
+    });
+  }, [v.name, v.email, v.phone, v.cep, v.street, v.number, v.complement, v.district, v.city, v.uf, p.slug, color, delivery, payment, step]);
+  useEffect(() => { if (step > 0) logEvent("step", STEPS[step]); }, [step]);
+  useEffect(() => { if (payment) logEvent("choice", `Pagamento: ${PAY_NAMES[payment]}`); }, [payment]);
+  useEffect(() => { if (cepState === "error" && cepError) logEvent("error", `CEP: ${cepError}`); }, [cepState, cepError]);
+  const fail = (message: string) => { logEvent("error", message); toast.error(message); };
+  /** Registra qual campo travou quando o "Continuar" não passa. */
+  const logInvalid = (fields: (keyof Form)[]) => {
+    const issues = schema.safeParse(getValues()).error?.issues ?? [];
+    logEvent("error", issues.filter((i) => fields.includes(i.path[0] as keyof Form)).map((i) => i.message).join(", ") || "Campo inválido");
+  };
 
   const subtotal = p.price * qty;
   const fullOk = !!quote && quote.mode !== "unknown";
@@ -160,15 +183,18 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   }
 
   async function next() {
-    if (step === 0) { if (await trigger(["email", "name", "cpf", "phone"])) setStep(1); return; }
+    if (step === 0) {
+      if (await trigger(["email", "name", "cpf", "phone"])) setStep(1); else logInvalid(["email", "name", "cpf", "phone"]);
+      return;
+    }
     if (step === 1) {
-      if (!(await trigger(["cep", "street", "number"]))) return;
-      if (delivery === "full" && !fullOk) return void toast.error("Informe um CEP válido ou escolha retirar na loja.");
+      if (!(await trigger(["cep", "street", "number"]))) return void logInvalid(["cep", "street", "number"]);
+      if (delivery === "full" && !fullOk) return void fail("Informe um CEP válido ou escolha retirar na loja.");
       if (payment && !avail[payment].ok) setPayment(null);
       setStep(2); return;
     }
-    if (!payment) return void toast.error("Escolha como pagar.");
-    if (payment === "cartao" && !simN) return void toast.error("Escolha em quantas vezes quer pagar no cartão.");
+    if (!payment) return void fail("Escolha como pagar.");
+    if (payment === "cartao" && !simN) return void fail("Escolha em quantas vezes quer pagar no cartão.");
     track("AddPaymentInfo", { content_ids: [p.slug], value: total / 100, currency: "BRL" });
     void submit();
   }
@@ -189,12 +215,15 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
         meta: { consent: getConsent() === "granted", ...fbIds() },
         website: f.website || undefined,
       });
-      if (!r.ok) { toast.error(r.error); setSubmitting(false); return; }
+      if (!r.ok) { fail(r.error); setSubmitting(false); return; }
+      saveLead({ order_number: r.orderNumber });
+      logEvent("order", `Pedido ${r.orderNumber}`);
+      flush(true);
       sessionStorage.removeItem("lima:buy");
       if (r.next === "redirect" && r.redirectUrl) { window.location.assign(r.redirectUrl); return; }
       navigate({ to: "/pedido/$id", params: { id: r.orderNumber }, search: { t: r.token } });
-    } catch { toast.error("Não foi possível finalizar. Confira os dados e tente de novo."); setSubmitting(false); }
-  }, () => { toast.error("Confira seus dados."); setStep(0); });
+    } catch { fail("Não foi possível finalizar. Confira os dados e tente de novo."); setSubmitting(false); }
+  }, () => { fail("Confira seus dados."); setStep(0); });
 
   const Err = ({ k }: { k: keyof Form }) => errors[k] ? <p className="mt-1.5 text-[13px] text-destructive">{errors[k]?.message as string}</p> : null;
   const finishLabel = submitting ? "Enviando..." : !payment ? "Finalizar compra"
@@ -230,7 +259,8 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
 
       <Stepper step={step} />
 
-      <form onSubmit={(e) => { e.preventDefault(); void next(); }} noValidate className="px-3 md:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
+      <form onSubmit={(e) => { e.preventDefault(); void next(); }} noValidate className="px-3 md:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6"
+        onBlur={(e) => { const el = e.target as unknown as HTMLInputElement; const field = FIELD_NAMES[el.id]; if (field && el.value) logEvent("field", `Preencheu ${field}`); }}>
         <div className="space-y-3 md:space-y-4">
           <StepCard n={1} title={STEPS[0]} state={state(0)} onEdit={() => setStep(0)} refEl={(el) => { stepRefs.current[0] = el; }}
             summary={<>{v.name}<br />{v.email} · {v.phone}</>} hint="Seus dados para o pedido.">
@@ -240,7 +270,8 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
               <F label="CPF" id="cpf"><input id="cpf" inputMode="numeric" placeholder="000.000.000-00" className={input} {...register("cpf", { onChange: (e) => setValue("cpf", maskCpf(e.target.value)) })} /><Err k="cpf" /></F>
               <F label="Celular com DDD" id="phone"><input id="phone" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" className={input} {...register("phone", { onChange: (e) => setValue("phone", maskPhone(e.target.value)) })} /><Err k="phone" /></F>
             </div>
-            <p className="mt-4 flex items-center gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />Usamos seus dados só para este pedido e para combinar a entrega.</p>
+            <p className="mt-4 flex items-center gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Salvamos seu contato e endereço enquanto você digita, para o pedido, a entrega e, se você não terminar, te chamar para ajudar. O CPF só vai junto com o pedido. <Link to="/privacidade" className="text-link">Privacidade</Link></span></p>
             <Continue label="Continuar" />
           </StepCard>
 
@@ -402,7 +433,7 @@ function StepCard({ n, title, state, summary, hint, onEdit, refEl, children }: {
         <h2 id={`passo-${n}`} className={cn("text-[18px] font-semibold tracking-tight md:text-[20px]", state === "todo" && "text-muted-foreground")}>{title}</h2>
         {state === "done" && <button type="button" onClick={onEdit} className="ml-auto text-[14px] font-medium text-link hover:underline">Editar</button>}
       </div>
-      {state === "done" && summary && <div className="mt-2 pl-11 text-[14px] leading-relaxed text-muted-foreground">{summary}</div>}
+      {state === "done" && summary && <div data-clarity-mask="true" className="mt-2 pl-11 text-[14px] leading-relaxed text-muted-foreground">{summary}</div>}
       {state === "todo" && <p className="mt-1 pl-11 text-[13px] text-muted-foreground">{hint}</p>}
       {state === "active" && <div className="mt-5">{children}</div>}
     </section>

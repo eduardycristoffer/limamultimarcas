@@ -21,6 +21,8 @@ import { ConsentBanner } from "@/components/ml/ConsentBanner";
 import { WhatsAppFab } from "@/components/ml/WhatsAppFab";
 import { startDeliveryLocation } from "@/lib/location";
 import { captureFbclid, track } from "@/lib/meta-pixel";
+import { startTracking } from "@/lib/visitor";
+import { WhatsAppGate } from "@/components/ml/WhatsAppGate";
 
 function NotFoundComponent() {
   return (
@@ -125,6 +127,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useEffect(() => { captureTracking(); captureFbclid(); startDeliveryLocation(); }, []);
+  useEffect(() => startTracking(router), [router]);
   useEffect(() => {
     // O primeiro PageView é enviado pelo próprio Pixel ao carregar; aqui contamos as trocas de página.
     let first = true;
@@ -145,6 +148,7 @@ function RootComponent() {
       <Outlet />
       <LocationSheetHost />
       <WhatsAppFab />
+      <WhatsAppGate />
       <ConsentBanner />
       <Toaster />
     </QueryClientProvider>

@@ -21,7 +21,7 @@ export const defaultSettings: PublicSettings = {
   pay_on_delivery_max_km: shippingConfig.payOnDeliveryMaxKm, extra_km_price_cents: shippingConfig.extraKmPrice, delivery_estimate_text: shippingConfig.deliveryEstimateText,
   pix_available: false, card_enabled: paymentConfig.payments.card, cod_enabled: paymentConfig.payments.payOnDelivery, cod_methods: paymentConfig.payOnDeliveryMethods,
   deposit_cents: paymentConfig.depositCents, deposit_available: false,
-  installments_max: paymentConfig.installmentsMax, installment_rates: DEFAULT_RATES, meta_pixel_id: "", site_url: "",
+  installments_max: paymentConfig.installmentsMax, installment_rates: DEFAULT_RATES, meta_pixel_id: "", clarity_id: "", site_url: "",
 };
 
 export type LiveProduct = Product;

@@ -19,11 +19,13 @@ import { Route as PedidoIdRouteImport } from './routes/pedido.$id'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminConfiguracoesRouteImport } from './routes/_authenticated/admin.configuracoes'
 import { Route as AuthenticatedAdminContaRouteImport } from './routes/_authenticated/admin.conta'
+import { Route as AuthenticatedAdminLeadsRouteImport } from './routes/_authenticated/admin.leads'
 import { Route as AuthenticatedAdminPedidosRouteImport } from './routes/_authenticated/admin.pedidos'
 import { Route as AuthenticatedAdminProdutosRouteImport } from './routes/_authenticated/admin.produtos'
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/admin.usuarios'
 import { Route as AuthenticatedAdminVendasRouteImport } from './routes/_authenticated/admin.vendas'
 import { Route as ApiPublicAsaasWebhookRouteImport } from './routes/api/public/asaas-webhook'
+import { Route as ApiPublicTRouteImport } from './routes/api/public/t'
 import { Route as AuthenticatedAdminPedidoNumeroRouteImport } from './routes/_authenticated/admin.pedido.$numero'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
@@ -77,6 +79,11 @@ const AuthenticatedAdminContaRoute = AuthenticatedAdminContaRouteImport.update({
   path: '/admin/conta',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminLeadsRoute = AuthenticatedAdminLeadsRouteImport.update({
+  id: '/admin/leads',
+  path: '/admin/leads',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminPedidosRoute =
   AuthenticatedAdminPedidosRouteImport.update({
     id: '/admin/pedidos',
@@ -106,6 +113,11 @@ const ApiPublicAsaasWebhookRoute = ApiPublicAsaasWebhookRouteImport.update({
   path: '/api/public/asaas-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTRoute = ApiPublicTRouteImport.update({
+  id: '/api/public/t',
+  path: '/api/public/t',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminPedidoNumeroRoute =
   AuthenticatedAdminPedidoNumeroRouteImport.update({
     id: '/admin/pedido/$numero',
@@ -128,11 +140,13 @@ export interface FileRoutesByFullPath {
   '/pedido/$id': typeof PedidoIdRoute
   '/admin/configuracoes': typeof AuthenticatedAdminConfiguracoesRoute
   '/admin/conta': typeof AuthenticatedAdminContaRoute
+  '/admin/leads': typeof AuthenticatedAdminLeadsRoute
   '/admin/pedidos': typeof AuthenticatedAdminPedidosRoute
   '/admin/produtos': typeof AuthenticatedAdminProdutosRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/admin/vendas': typeof AuthenticatedAdminVendasRoute
   '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
+  '/api/public/t': typeof ApiPublicTRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/pedido/$numero': typeof AuthenticatedAdminPedidoNumeroRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -146,11 +160,13 @@ export interface FileRoutesByTo {
   '/pedido/$id': typeof PedidoIdRoute
   '/admin/configuracoes': typeof AuthenticatedAdminConfiguracoesRoute
   '/admin/conta': typeof AuthenticatedAdminContaRoute
+  '/admin/leads': typeof AuthenticatedAdminLeadsRoute
   '/admin/pedidos': typeof AuthenticatedAdminPedidosRoute
   '/admin/produtos': typeof AuthenticatedAdminProdutosRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/admin/vendas': typeof AuthenticatedAdminVendasRoute
   '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
+  '/api/public/t': typeof ApiPublicTRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/pedido/$numero': typeof AuthenticatedAdminPedidoNumeroRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -166,11 +182,13 @@ export interface FileRoutesById {
   '/pedido/$id': typeof PedidoIdRoute
   '/_authenticated/admin/configuracoes': typeof AuthenticatedAdminConfiguracoesRoute
   '/_authenticated/admin/conta': typeof AuthenticatedAdminContaRoute
+  '/_authenticated/admin/leads': typeof AuthenticatedAdminLeadsRoute
   '/_authenticated/admin/pedidos': typeof AuthenticatedAdminPedidosRoute
   '/_authenticated/admin/produtos': typeof AuthenticatedAdminProdutosRoute
   '/_authenticated/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/_authenticated/admin/vendas': typeof AuthenticatedAdminVendasRoute
   '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
+  '/api/public/t': typeof ApiPublicTRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/pedido/$numero': typeof AuthenticatedAdminPedidoNumeroRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -186,11 +204,13 @@ export interface FileRouteTypes {
     | '/pedido/$id'
     | '/admin/configuracoes'
     | '/admin/conta'
+    | '/admin/leads'
     | '/admin/pedidos'
     | '/admin/produtos'
     | '/admin/usuarios'
     | '/admin/vendas'
     | '/api/public/asaas-webhook'
+    | '/api/public/t'
     | '/admin/'
     | '/admin/pedido/$numero'
     | '/lovable/email/transactional/preview'
@@ -204,11 +224,13 @@ export interface FileRouteTypes {
     | '/pedido/$id'
     | '/admin/configuracoes'
     | '/admin/conta'
+    | '/admin/leads'
     | '/admin/pedidos'
     | '/admin/produtos'
     | '/admin/usuarios'
     | '/admin/vendas'
     | '/api/public/asaas-webhook'
+    | '/api/public/t'
     | '/admin'
     | '/admin/pedido/$numero'
     | '/lovable/email/transactional/preview'
@@ -223,11 +245,13 @@ export interface FileRouteTypes {
     | '/pedido/$id'
     | '/_authenticated/admin/configuracoes'
     | '/_authenticated/admin/conta'
+    | '/_authenticated/admin/leads'
     | '/_authenticated/admin/pedidos'
     | '/_authenticated/admin/produtos'
     | '/_authenticated/admin/usuarios'
     | '/_authenticated/admin/vendas'
     | '/api/public/asaas-webhook'
+    | '/api/public/t'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/pedido/$numero'
     | '/lovable/email/transactional/preview'
@@ -242,6 +266,7 @@ export interface RootRouteChildren {
   MotoSlugRoute: typeof MotoSlugRoute
   PedidoIdRoute: typeof PedidoIdRoute
   ApiPublicAsaasWebhookRoute: typeof ApiPublicAsaasWebhookRoute
+  ApiPublicTRoute: typeof ApiPublicTRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -317,6 +342,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminContaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/leads': {
+      id: '/_authenticated/admin/leads'
+      path: '/admin/leads'
+      fullPath: '/admin/leads'
+      preLoaderRoute: typeof AuthenticatedAdminLeadsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/pedidos': {
       id: '/_authenticated/admin/pedidos'
       path: '/admin/pedidos'
@@ -352,6 +384,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAsaasWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/t': {
+      id: '/api/public/t'
+      path: '/api/public/t'
+      fullPath: '/api/public/t'
+      preLoaderRoute: typeof ApiPublicTRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/pedido/$numero': {
       id: '/_authenticated/admin/pedido/$numero'
       path: '/admin/pedido/$numero'
@@ -372,6 +411,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminConfiguracoesRoute: typeof AuthenticatedAdminConfiguracoesRoute
   AuthenticatedAdminContaRoute: typeof AuthenticatedAdminContaRoute
+  AuthenticatedAdminLeadsRoute: typeof AuthenticatedAdminLeadsRoute
   AuthenticatedAdminPedidosRoute: typeof AuthenticatedAdminPedidosRoute
   AuthenticatedAdminProdutosRoute: typeof AuthenticatedAdminProdutosRoute
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
@@ -383,6 +423,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminConfiguracoesRoute: AuthenticatedAdminConfiguracoesRoute,
   AuthenticatedAdminContaRoute: AuthenticatedAdminContaRoute,
+  AuthenticatedAdminLeadsRoute: AuthenticatedAdminLeadsRoute,
   AuthenticatedAdminPedidosRoute: AuthenticatedAdminPedidosRoute,
   AuthenticatedAdminProdutosRoute: AuthenticatedAdminProdutosRoute,
   AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,
@@ -403,6 +444,7 @@ const rootRouteChildren: RootRouteChildren = {
   MotoSlugRoute: MotoSlugRoute,
   PedidoIdRoute: PedidoIdRoute,
   ApiPublicAsaasWebhookRoute: ApiPublicAsaasWebhookRoute,
+  ApiPublicTRoute: ApiPublicTRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
