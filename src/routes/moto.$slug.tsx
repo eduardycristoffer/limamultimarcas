@@ -213,7 +213,6 @@ function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: 
         {max && max.n > 1 && (
           <div className="mt-3 w-fit rounded-2xl bg-success/10 px-4 py-2.5">
             <p className="text-[20px] font-semibold leading-tight tracking-tight text-success-strong">ou {max.n}x de {moneyCents(max.perCents)} <span className="text-[14px] font-medium">no cartão</span></p>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">Total no cartão: {moneyCents(max.totalCents)}</p>
           </div>
         )}
         <PaymentSheet p={p}>
