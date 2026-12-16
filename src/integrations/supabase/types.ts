@@ -446,6 +446,7 @@ export type Database = {
       }
       visitors: {
         Row: {
+          automated: boolean
           cep: string | null
           checkout_step: number | null
           city: string | null
@@ -453,6 +454,7 @@ export type Database = {
           complement: string | null
           contacted_at: string | null
           contacted_by: string | null
+          country: string | null
           created_at: string
           delivery_method: string | null
           device: string | null
@@ -460,6 +462,7 @@ export type Database = {
           email: string | null
           funnel: number
           id: string
+          interacted: boolean
           is_staff: boolean
           landing_path: string | null
           last_path: string | null
@@ -480,6 +483,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          automated?: boolean
           cep?: string | null
           checkout_step?: number | null
           city?: string | null
@@ -487,6 +491,7 @@ export type Database = {
           complement?: string | null
           contacted_at?: string | null
           contacted_by?: string | null
+          country?: string | null
           created_at?: string
           delivery_method?: string | null
           device?: string | null
@@ -494,6 +499,7 @@ export type Database = {
           email?: string | null
           funnel?: number
           id: string
+          interacted?: boolean
           is_staff?: boolean
           landing_path?: string | null
           last_path?: string | null
@@ -513,6 +519,7 @@ export type Database = {
           utm?: NonNullable<Json>
         }
         Update: {
+          automated?: boolean
           cep?: string | null
           checkout_step?: number | null
           city?: string | null
@@ -520,6 +527,7 @@ export type Database = {
           complement?: string | null
           contacted_at?: string | null
           contacted_by?: string | null
+          country?: string | null
           created_at?: string
           delivery_method?: string | null
           device?: string | null
@@ -527,6 +535,7 @@ export type Database = {
           email?: string | null
           funnel?: number
           id?: string
+          interacted?: boolean
           is_staff?: boolean
           landing_path?: string | null
           last_path?: string | null

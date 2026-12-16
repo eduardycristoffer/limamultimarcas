@@ -43,6 +43,13 @@
       "when": 1797418098283,
       "tag": "0005_create_visitors_and_clarity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797418557452,
+      "tag": "0006_visitors_interacted_automated_country",
+      "breakpoints": true
     }
   ]
 }
