@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import logo from "@/assets/logo-lima.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import { amIAdmin } from "@/lib/admin.functions";
+import { PaidAlerts } from "./PaidAlerts";
 
 const NAV = [
   { to: "/admin", label: "Resumo", icon: LayoutDashboard },
@@ -36,7 +37,8 @@ export function AdminShell({ title, children }: { title: string; children: React
               <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/admin" }} className="rounded-md px-3 py-2 text-sm text-ink-muted hover:text-ink-foreground" activeProps={{ className: "bg-ink-foreground/10 text-ink-foreground" }}>{n.label}</Link>
             ))}
           </nav>
-          <button onClick={signOut} className="ml-auto flex h-11 items-center gap-1 rounded-md px-3 text-sm text-ink-muted hover:text-ink-foreground"><LogOut className="h-4 w-4" />Sair</button>
+          {admin.isSuccess ? <PaidAlerts /> : <span className="ml-auto" />}
+          <button onClick={signOut} className="flex h-11 items-center gap-1 rounded-md px-3 text-sm text-ink-muted hover:text-ink-foreground"><LogOut className="h-4 w-4" />Sair</button>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-5">

@@ -2,6 +2,7 @@ import { createServerFn, createMiddleware } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OrderStatus } from "./order-rules";
+import type { PaidAlert } from "./paid-alerts";
 
 const requireAdmin = createMiddleware({ type: "function" }).middleware([requireSupabaseAuth]).server(async ({ next, context }) => {
   const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
@@ -216,4 +217,22 @@ export const adminDeleteStoreSale = createServerFn({ method: "POST" }).middlewar
     const { db } = await import("./store.server");
     await db.rpc("adjust_stock", { _slug: row.product_slug, _delta: row.quantity });
     return { ok: true as const };
+  });
+
+// ---------- Alerta de pagamento no painel (sinal do pague na entrega ou venda paga) ----------
+
+/** Pagamentos confirmados depois de `since`. Sem `since`, só devolve a hora do servidor para começar a contar. */
+export const adminPaidAlerts = createServerFn({ method: "POST" }).middleware([requireAdmin])
+  .inputValidator((d: unknown) => z.object({ since: z.string().max(40).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const now = new Date().toISOString();
+    const since = data.since && !Number.isNaN(Date.parse(data.since)) ? new Date(data.since).toISOString() : null;
+    if (!since) return { now, alerts: [] as PaidAlert[] };
+    const cols = "order_number, customer_name, customer_phone, product_name, quantity, city, uf, delivery_method, payment_method, deposit_cents, balance_cents, total_cents, installment_count, paid_at, deposit_paid_at";
+    const [dep, paid] = await Promise.all([
+      context.supabase.from("orders").select(cols).gt("deposit_paid_at", since).order("deposit_paid_at").limit(20),
+      context.supabase.from("orders").select(cols).gt("paid_at", since).order("paid_at").limit(20),
+    ]);
+    const { buildPaidAlerts } = await import("./paid-alerts");
+    return { now, alerts: buildPaidAlerts([...(dep.data ?? []), ...(paid.data ?? [])], since) };
   });
