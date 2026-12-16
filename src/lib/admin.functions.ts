@@ -38,11 +38,15 @@ export const adminDashboard = createServerFn({ method: "GET" }).middleware([requ
   const now = new Date();
   const since = new Date(now.getTime() - 30 * 86400_000).toISOString();
   const weekAgo = new Date(now.getTime() - 7 * 86400_000).toISOString();
-  const [recent, open, low, unmatched] = await Promise.all([
+  const [recent, open, low, unmatched, unfinished] = await Promise.all([
     db.from("orders").select(DASH_COLS).or(`created_at.gte.${since},paid_at.gte.${since},deposit_paid_at.gte.${since}`).order("created_at", { ascending: false }).limit(500),
     db.from("orders").select(DASH_COLS).in("status", ["aguardando_sinal", "aguardando_pagamento", "aguardando_entrega", "aguardando_retirada", "pago"]).is("delivered_at", null).order("created_at", { ascending: false }).limit(200),
     db.from("products").select("slug, name, stock").eq("active", true).lte("stock", 1).order("stock").order("name").limit(30),
     db.from("webhook_events").select("id", { count: "exact", head: true }).eq("result", "sem_correspondencia").gte("created_at", weekAgo),
+    // Deixaram contato, não fizeram o pedido e ninguém chamou ainda: os mais perto de comprar primeiro.
+    db.from("visitors").select("id, name, phone, email, product_slug, color, delivery_method, payment_method, funnel, last_seen_at")
+      .eq("is_staff", false).eq("automated", false).is("order_number", null).is("contacted_at", null).or("phone.not.is.null,email.not.is.null")
+      .gte("last_seen_at", weekAgo).order("funnel", { ascending: false }).order("last_seen_at", { ascending: false }).limit(20),
   ]);
   if (recent.error || open.error) throw new Error("Erro ao carregar o resumo.");
   const byNumber = new Map([...(recent.data ?? []), ...(open.data ?? [])].map((o) => [o.order_number, o]));
@@ -56,6 +60,7 @@ export const adminDashboard = createServerFn({ method: "GET" }).middleware([requ
     awaitingPay: openRows.filter((o) => groupOf(o.status, o.delivered_at) === "a_pagar").slice(0, 10),
     lowStock: low.data ?? [],
     unmatched: unmatched.count ?? 0,
+    unfinished: unfinished.data ?? [],
     latest: (recent.data ?? []).slice(0, 8),
   };
 });

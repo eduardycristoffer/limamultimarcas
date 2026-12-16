@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { products } from "@/data/products";
-import { maskPhone, onlyDigits } from "@/lib/format";
+import { isPhone, maskPhone, phoneDigits } from "@/lib/format";
 import { track } from "@/lib/meta-pixel";
 import { flush, logEvent, saveLead } from "@/lib/visitor";
 
@@ -49,7 +49,7 @@ function Form({ target, onDone }: { target: Target; onDone: () => void }) {
   useEffect(() => {
     saveLead({
       ...(name.trim().length >= 3 ? { name: name.trim() } : {}),
-      ...(onlyDigits(phone).length >= 10 ? { phone } : {}),
+      ...(isPhone(phone) ? { phone } : {}),
       ...(target.slug && (name || phone) ? { product_slug: target.slug } : {}),
     });
   }, [name, phone, target.slug]);
@@ -57,12 +57,12 @@ function Form({ target, onDone }: { target: Target; onDone: () => void }) {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (name.trim().length < 2) return setError("Informe seu nome.");
-    if (onlyDigits(phone).length < 10) return setError("Informe o WhatsApp com DDD.");
-    saveLead({ name: name.trim(), phone });
+    if (!isPhone(phone)) return setError("Confira o número: DDD + 9 dígitos, como (38) 99999-9999.");
+    saveLead({ name: name.trim(), phone: phoneDigits(phone) });
     logEvent("whatsapp", "Enviou o formulário e foi para o WhatsApp");
     flush();
     track("Lead", moto ? { content_name: moto.name } : {});
-    try { localStorage.setItem(KEY, JSON.stringify({ name: name.trim(), phone })); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ name: name.trim(), phone: maskPhone(phoneDigits(phone)) })); } catch { /* sem armazenamento */ }
     const link = new URL(target.url);
     // encodeURIComponent: espaço vira %20 (o "+" pode aparecer escrito na conversa).
     const url = `${link.origin}${link.pathname}?text=${encodeURIComponent(`${link.searchParams.get("text") ?? "Olá, Lima!"} Meu nome é ${name.trim()}.`)}`;

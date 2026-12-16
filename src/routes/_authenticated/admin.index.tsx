@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, PackageCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { AdminShell, useMe } from "@/components/admin/AdminShell";
 import { OrderList } from "@/components/admin/OrderList";
+import { Unfinished } from "@/components/admin/Unfinished";
 import { adminDashboard } from "@/lib/admin.functions";
 import { money } from "@/lib/format";
 import { can } from "@/lib/users";
@@ -37,6 +38,13 @@ function Dashboard() {
             {isAdmin && d.unmatched > 0 && (
               <p className="mt-4 flex items-start gap-2 rounded-md bg-accent p-3 text-sm text-accent-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 <span>{d.unmatched} aviso(s) de pagamento do Asaas nos últimos 7 dias sem pedido do site (cobranças feitas direto no Asaas também entram aqui). <Link to="/admin/configuracoes" className="font-semibold underline">Ver em Configurações → Asaas</Link></span></p>
+            )}
+
+            {d.unfinished.length > 0 && (
+              <Section title={`Não terminaram o pedido (${d.unfinished.length})`} hint="Deixaram contato nos últimos 7 dias e ninguém marcou como chamado. Os mais perto de comprar vêm primeiro.">
+                <Unfinished rows={d.unfinished} now={now} />
+                <Link to="/admin/leads" className="mt-3 inline-flex h-11 items-center gap-1 text-sm font-semibold text-link">Marcar “já chamei” e ver o passo a passo em Leads<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              </Section>
             )}
 
             <Section title="Para fazer agora" hint={nothing ? undefined : "Do mais antigo para o mais novo."}>

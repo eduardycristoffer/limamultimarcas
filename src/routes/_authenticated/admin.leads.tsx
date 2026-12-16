@@ -9,7 +9,7 @@ import { WhatsAppIcon } from "@/components/lima/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { products } from "@/data/products";
 import { adminDeleteVisitor, adminLeads, adminMarkContacted, adminVisitorEvents } from "@/lib/admin.functions";
-import { maskPhone } from "@/lib/format";
+import { isPhone, maskPhone } from "@/lib/format";
 import { followUpLink, FUNNEL, KIND_LABEL, originLabel, visitorKind, type EventType } from "@/lib/visitor-rules";
 
 export const Route = createFileRoute("/_authenticated/admin/leads")({
@@ -157,6 +157,7 @@ function Person({ v, now }: { v: Visitor; now: number }) {
             {v.is_staff && <Tag>Equipe (teste)</Tag>}
             {kind !== "pessoa" && <Tag>{KIND_LABEL[kind]}</Tag>}
             {v.order_number && <Tag strong>Pedido {v.order_number}</Tag>}
+            {v.phone && !isPhone(v.phone) && <Tag>Número incompleto</Tag>}
             {v.contacted_at && <Tag>Já chamado</Tag>}
           </span>
           <span className="block text-sm text-muted-foreground">

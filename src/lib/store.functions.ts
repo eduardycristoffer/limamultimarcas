@@ -3,7 +3,7 @@ import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { isValidCpf, onlyDigits } from "./format";
+import { isPhone, isValidCpf, onlyDigits, phoneDigits } from "./format";
 import {
   AWAITING_PIX, depositFor, freightFor, installmentPlan, maskCpfPublic, newOrderNumber, newToken, paymentAvailability, sanitizeRates, timingSafeEqualStr,
   type FreightMode, type InstallmentRates, type PaymentMethod,
@@ -144,7 +144,7 @@ const orderSchema = z.object({
     name: z.string().trim().min(5).max(100),
     cpf: z.string().refine(isValidCpf),
     email: z.string().trim().email().max(255),
-    phone: z.string().transform(onlyDigits).refine((v) => v.length >= 10 && v.length <= 11),
+    phone: z.string().max(40).transform(phoneDigits).refine(isPhone),
   }),
   delivery: z.object({
     method: z.enum(["full", "pickup"]),

@@ -9,7 +9,7 @@ import { ExitOffer } from "@/components/ml/ExitOffer";
 import { pickColor } from "@/components/ml/ColorPicker";
 import { moneyCents } from "@/components/ml/Price";
 import { getBuyIntent, getTracking } from "@/lib/checkout-store";
-import { isValidCpf, maskCep, maskCpf, maskPhone, onlyDigits } from "@/lib/format";
+import { isPhone, isValidCpf, maskCep, maskCpf, maskPhone, onlyDigits } from "@/lib/format";
 import { storesByDistance, type ShippingQuote } from "@/lib/shipping";
 import { cardPlan, catalogQuery, createOrder, quoteShipping, settingsQuery, useProducts, useSettings, type LiveProduct } from "@/lib/api";
 import { depositFor, paymentAvailability, type PaymentMethod } from "@/lib/order-rules";
@@ -43,7 +43,7 @@ const schema = z.object({
   name: z.string().trim().min(5, "Informe seu nome completo").max(100, "Nome muito longo").refine((v) => v.includes(" "), "Informe nome e sobrenome"),
   cpf: z.string().refine(isValidCpf, "CPF inválido"),
   email: z.string().trim().email("E-mail inválido").max(255),
-  phone: z.string().refine((v) => onlyDigits(v).length >= 10, "Celular com DDD inválido"),
+  phone: z.string().refine(isPhone, "Confira o celular: DDD + 9 dígitos"),
   cep: z.string().regex(/^\d{5}-\d{3}$/, "Informe o CEP"),
   street: z.string().trim().min(1, "Informe a rua").max(150),
   number: z.string().trim().min(1, "Informe o número").max(20),
