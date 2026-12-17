@@ -14,6 +14,8 @@ export type DeliveryLocation = {
   warehouseKm?: number | null; freightCents?: number | null;
   /** Loja do grupo mais próxima. */
   storeSlug?: string;
+  /** Quando foi calculada (ms). Cálculo velho é descartado: o frete depende das regras do painel. */
+  at?: number;
 };
 
 // "2": o frete passou a ser medido do galpão; quem tinha o cálculo antigo salvo recalcula.
@@ -23,11 +25,18 @@ let started = false;
 const subs = new Set<() => void>();
 const notify = () => subs.forEach((f) => f());
 
+/** Pelo IP o cálculo vale 6 h; pelo CEP digitado, 24 h. Depois recalcula. */
+const maxAgeMs = (l: DeliveryLocation) => (l.source === "cep" ? 24 : 6) * 3600_000;
 function read(): DeliveryLocation | null {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && typeof v.city === "string" ? v : null; } catch { return null; }
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (!v || typeof v.city !== "string") return null;
+    return typeof v.at === "number" && Date.now() - v.at <= maxAgeMs(v) ? v : null;
+  } catch { return null; }
 }
 
-export function setDeliveryLocation(l: DeliveryLocation | null) {
+export function setDeliveryLocation(input: DeliveryLocation | null) {
+  const l = input ? { ...input, at: Date.now() } : null;
   current = l;
   try { if (l) localStorage.setItem(KEY, JSON.stringify(l)); else localStorage.removeItem(KEY); } catch { /* sem armazenamento */ }
   notify();

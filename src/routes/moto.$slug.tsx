@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { ColorPicker, pickColor } from "@/components/ml/ColorPicker";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, CreditCard, HandCoins, QrCode, ShieldCheck, Star, Store, Truck } from "lucide-react";
+import { ChevronDown, ChevronRight, CreditCard, HandCoins, Loader2, QrCode, ShieldCheck, Star, Store, Truck } from "lucide-react";
 import { TopBar } from "@/components/ml/TopBar";
 import { HotBadge, OfficialStore, SiteFooter } from "@/components/ml/Chrome";
 import { MediaGallery } from "@/components/ml/MediaGallery";
@@ -20,7 +20,7 @@ import { store, storeAddressLine, storeMapsUrl } from "@/config/store";
 import { cardPlan, catalogQuery, mergeCatalog, settingsQuery, useProducts, useSettings, type LiveProduct } from "@/lib/api";
 import type { MarketplaceReviews, ProductColor } from "@/data/products";
 import { depositFor, freightBeyondText } from "@/lib/order-rules";
-import { placeLabel, useDeliveryLocation, useNearestStore, useWhatsAppLink } from "@/lib/location";
+import { placeLabel, useDeliveryLocation, useLocating, useNearestStore, useWhatsAppLink } from "@/lib/location";
 import { setBuyIntent } from "@/lib/checkout-store";
 import { track } from "@/lib/meta-pixel";
 import { money, orList, payMethodsText } from "@/lib/format";
@@ -184,6 +184,30 @@ function BuyBar({ p, color, qty }: { p: LiveProduct; color: ProductColor | null;
   );
 }
 
+/** Frete na hora, logo abaixo do preço: sai do IP (aproximado) e vira exato quando o cliente informa o CEP. */
+function FreightLine({ price }: { price: number }) {
+  const loc = useDeliveryLocation();
+  const locating = useLocating();
+  const row = "mt-3 flex items-start gap-2 text-[14px] leading-snug";
+  const icon = <Truck className="mt-0.5 h-[18px] w-[18px] shrink-0 text-foreground/70" strokeWidth={1.75} aria-hidden />;
+  const link = (label: string) => <button type="button" onClick={openLocationSheet} className="text-link hover:underline">{label}</button>;
+  if (!loc) {
+    return <p className={row} aria-live="polite">{locating ? <><Loader2 className="mt-0.5 h-[18px] w-[18px] shrink-0 animate-spin text-muted-foreground" aria-hidden /><span className="text-muted-foreground">Calculando o frete para a sua cidade…</span></> : <>{icon}<span>{link("Informe o CEP")} para ver o frete.</span></>}</p>;
+  }
+  const approx = loc.source === "ip";
+  if (loc.mode === "free") {
+    return <p className={row}>{icon}<span><strong className="font-semibold text-success-strong">Frete grátis</strong> para {loc.city}.{approx && <> {link("Confirmar pelo CEP")}</>}</span></p>;
+  }
+  if (loc.mode === "paid" && loc.freightCents != null) {
+    return (
+      <p className={row}>{icon}<span>
+        Frete <strong className="font-semibold">{moneyCents(loc.freightCents)}</strong> para {loc.city}{approx ? " (aproximado)" : ""}. Total com frete <strong className="font-semibold">{moneyCents(price + loc.freightCents)}</strong>. {link(approx ? "Confirmar pelo CEP" : "Alterar")}
+      </span></p>
+    );
+  }
+  return <p className={row}>{icon}<span>Frete para {loc.city} combinado com a loja. {link("Ver formas de entrega")}</span></p>;
+}
+
 function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: ProductColor | null; onColor: (c: ProductColor) => void; qty: number; setQty: (n: number) => void }) {
   const s = useSettings();
   const loc = useDeliveryLocation();
@@ -221,6 +245,7 @@ function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: 
         <PaymentSheet p={p}>
           <button type="button" className="mt-2 inline-flex items-center text-[15px] text-link hover:underline">Ver meios de pagamento<ChevronRight className="h-4 w-4" aria-hidden /></button>
         </PaymentSheet>
+        <FreightLine price={p.price} />
       </div>
 
       {codOn && (
@@ -245,8 +270,7 @@ function BuyColumn({ p, color, onColor, qty, setQty }: { p: LiveProduct; color: 
               : reach ? (<>
                 <p className="font-semibold">Chega {s.delivery_estimate_text} em {loc.city}</p>
                 <p className="text-[14px] text-muted-foreground">
-                  {loc.mode === "free" ? <span className="font-semibold text-success-strong">Frete grátis</span> : <>Frete: {moneyCents(loc.freightCents ?? 0)}</>}
-                  {" · "}{loc.source === "cep" && loc.street ? `${loc.street}, ` : ""}{placeLabel(loc)}{loc.source === "ip" ? " (aproximado)" : ""}
+                  {loc.source === "cep" && loc.street ? `${loc.street}, ` : ""}{placeLabel(loc)}{loc.source === "ip" ? " (aproximado)" : ""}
                 </p>
                 {change(loc.source === "ip" ? "Confirmar pelo CEP" : "Alterar endereço")}
               </>)

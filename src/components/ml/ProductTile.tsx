@@ -12,7 +12,6 @@ export function ProductTile({ p, rail = false }: { p: LiveProduct; rail?: boolea
   const loc = useDeliveryLocation();
   const plan = cardPlan(p, s);
   const max = plan[plan.length - 1];
-  const freeHere = !loc || loc.mode === "free";
   const codOn = s.cod_enabled && (s.deposit_cents === 0 || s.deposit_available);
   return (
     <Link to="/moto/$slug" params={{ slug: p.slug }}
@@ -42,7 +41,8 @@ export function ProductTile({ p, rail = false }: { p: LiveProduct; rail?: boolea
             <div className="mt-2 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] font-semibold">
               {p.stock <= 3 && <span className="text-primary">Só {p.stock === 1 ? "resta 1" : `restam ${p.stock}`}</span>}
               {codOn && <span className="text-primary">Pague na entrega</span>}
-              {freeHere && <span className="text-success-strong">Frete grátis</span>}
+              {loc?.mode === "free" && <span className="text-success-strong">Frete grátis</span>}
+              {loc?.mode === "paid" && loc.freightCents != null && <span className="text-muted-foreground">+ frete {moneyCents(loc.freightCents)}</span>}
             </div>
           )}
         </div>
