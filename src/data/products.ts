@@ -319,7 +319,8 @@ export const products: Product[] = [
   bike({
     slug: "bike-goat-1000w-v8-pro", name: "Bike Goat 1000W V8 Pro", title: "Bicicleta Elétrica Goat 1000W V8 Pro Freio a Disco Suspensão Reforçada Câmbio Shimano",
     category: "Bicicletas elétricas",
-    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 2 }, { name: "Prata", hex: "#b8bcc2", dir: "prata", n: 2 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 2 }],
+    // Estoque do pátio em 17/12/2026: só a preta (4 un.). Branca e prata não há; volte a listar quando chegarem.
+    cores: [{ name: "Preta", hex: "#1c1c1e", dir: "preta", n: 2 }],
     highlights: ["Motor de 1.000 W", "Bateria 48 V 24 Ah", "Até 50 km de autonomia", "Freios a disco", "Suspensão reforçada", "Passador de marcha Shimano", "Rodas de liga leve", "Ligação por NFC"],
     badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 50 km" }, { icon: "disc", label: "Freio a disco" }, { icon: "leaf", label: "Zero gasolina" }],
     specs: [
@@ -331,7 +332,8 @@ export const products: Product[] = [
   bike({
     slug: "bike-4e-1000w", name: "Bike Elétrica 4E 1000W", title: "Bicicleta Elétrica 4E Quatro E 1000W Bateria de Lítio 48V 20Ah Até 50 km Painel Digital",
     category: "Bicicletas elétricas",
-    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 3 }, { name: "Cinza", hex: "#8b8e93", dir: "cinza", n: 3 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 3 }],
+    // Estoque do pátio em 17/12/2026: preta (12 un.) e cinza (5 un.). Branca não há; volte a listar quando chegar.
+    cores: [{ name: "Preta", hex: "#1c1c1e", dir: "preta", n: 3 }, { name: "Cinza", hex: "#8b8e93", dir: "cinza", n: 3 }],
     highlights: ["Motor de 1.000 W", "Bateria de lítio 48 V 20 Ah", "Até 50 km de autonomia", "Painel digital", "Alarme", "Cesta dianteira", "Banco com encosto"],
     badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 50 km" }, { icon: "basket", label: "Cesta" }, { icon: "seat", label: "Encosto" }],
     specs: [
