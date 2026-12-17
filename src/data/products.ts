@@ -295,7 +295,7 @@ export const products: Product[] = [
   bike({
     slug: "bike-blulory-800w", name: "Bike Elétrica Blulory 800W", title: "Bicicleta Elétrica Blulory 800W Bateria de Chumbo Até 45 km Quadro de Alumínio",
     category: "Bicicletas elétricas", depots: ["montes-claros"],
-    cores: [{ name: "Azul", hex: "#3d6fc9", dir: "azul", n: 1 }, { name: "Rosa", hex: "#ec7fae", dir: "rosa", n: 1 }],
+    cores: [{ name: "Azul", hex: "#3d6fc9", dir: "azul", n: 2 }, { name: "Rosa", hex: "#ec7fae", dir: "rosa", n: 2 }],
     highlights: ["Motor de 800 W", "Até 45 km de autonomia", "Velocidade de até 32 km/h", "Quadro de alumínio", "Cesta dianteira"],
     badges: [{ icon: "zap", label: "800 W" }, { icon: "battery", label: "Até 45 km" }, { icon: "basket", label: "Cesta" }, { icon: "leaf", label: "Zero gasolina" }],
     specs: [
@@ -306,8 +306,8 @@ export const products: Product[] = [
   bike({
     slug: "ibike-600w", name: "iBike 600W", title: "Bicicleta Elétrica iBike 600W Bateria de Lítio 48V 24Ah Até 60 km Painel Digital",
     category: "Bicicletas elétricas",
-    cores: [{ name: "Vermelha", hex: "#d92b2b", dir: "vermelha", n: 1 }, { name: "Branca", hex: "#f4f4f4", dir: "vermelha", n: 1 }, { name: "Preta", hex: "#1c1c1e", dir: "vermelha", n: 1 }],
-    colorNote: "A foto é da cor vermelha. A branca e a preta são o mesmo modelo, só muda a cor.",
+    cores: [{ name: "Vermelha", hex: "#d92b2b", dir: "vermelha", n: 2 }, { name: "Branca", hex: "#f4f4f4", dir: "branca", n: 1 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 1 }],
+    colorNote: "As fotos da branca e da preta são ilustrativas: foram montadas a partir da foto da vermelha. É o mesmo modelo, só muda a cor.",
     highlights: ["Motor de 600 W", "Bateria de lítio 48 V 24 Ah", "Até 60 km de autonomia", "Painel digital", "Ligação por NFC", "Alarme antifurto", "Quadro de alumínio"],
     badges: [{ icon: "zap", label: "600 W" }, { icon: "battery", label: "Até 60 km" }, { icon: "basket", label: "Cesta" }, { icon: "leaf", label: "Zero gasolina" }],
     specs: [
@@ -319,7 +319,7 @@ export const products: Product[] = [
   bike({
     slug: "bike-goat-1000w-v8-pro", name: "Bike Goat 1000W V8 Pro", title: "Bicicleta Elétrica Goat 1000W V8 Pro Freio a Disco Suspensão Reforçada Câmbio Shimano",
     category: "Bicicletas elétricas",
-    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 1 }, { name: "Prata", hex: "#b8bcc2", dir: "prata", n: 1 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 1 }],
+    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 2 }, { name: "Prata", hex: "#b8bcc2", dir: "prata", n: 2 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 2 }],
     highlights: ["Motor de 1.000 W", "Bateria 48 V 24 Ah", "Até 50 km de autonomia", "Freios a disco", "Suspensão reforçada", "Passador de marcha Shimano", "Rodas de liga leve", "Ligação por NFC"],
     badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 50 km" }, { icon: "disc", label: "Freio a disco" }, { icon: "leaf", label: "Zero gasolina" }],
     specs: [
@@ -331,7 +331,7 @@ export const products: Product[] = [
   bike({
     slug: "bike-4e-1000w", name: "Bike Elétrica 4E 1000W", title: "Bicicleta Elétrica 4E Quatro E 1000W Bateria de Lítio 48V 20Ah Até 50 km Painel Digital",
     category: "Bicicletas elétricas",
-    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 2 }, { name: "Cinza", hex: "#8b8e93", dir: "cinza", n: 2 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 2 }],
+    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 3 }, { name: "Cinza", hex: "#8b8e93", dir: "cinza", n: 3 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 3 }],
     highlights: ["Motor de 1.000 W", "Bateria de lítio 48 V 20 Ah", "Até 50 km de autonomia", "Painel digital", "Alarme", "Cesta dianteira", "Banco com encosto"],
     badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 50 km" }, { icon: "basket", label: "Cesta" }, { icon: "seat", label: "Encosto" }],
     specs: [
