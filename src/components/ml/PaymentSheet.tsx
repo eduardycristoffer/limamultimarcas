@@ -1,4 +1,5 @@
 import { CreditCard, HandCoins, QrCode } from "lucide-react";
+import { depotsText } from "@/config/store";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { cardPlan, useSettings, type LiveProduct } from "@/lib/api";
 import { depositFor } from "@/lib/order-rules";
@@ -34,7 +35,7 @@ export function PaymentSheet({ p, children }: { p: LiveProduct; children: React.
               {deposit > 0 ? (
                 <p className="mt-1 text-sm">Reserve com <strong>{moneyCents(deposit)} no Pix</strong> e pague o restante, <strong>{moneyCents(p.price - deposit)}</strong>, quando a moto chegar, em {orList(s.cod_methods)}. O sinal é descontado do total.</p>
               ) : <p className="mt-1 text-sm">Você paga quando a moto chegar, em {orList(s.cod_methods)}.</p>}
-              <p className="mt-1 text-xs text-muted-foreground">Para entregas até {s.pay_on_delivery_max_km} km de uma das lojas do grupo. Retirando na loja não tem sinal: você paga quando retirar.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Para entregas até {s.pay_on_delivery_max_km} km de um dos nossos galpões ({depotsText()}). Retirando na loja não tem sinal: você paga quando retirar.</p>
             </section>
           )}
 

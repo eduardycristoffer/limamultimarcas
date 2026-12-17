@@ -87,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Lima Multimarcas — Motos elétricas em Montes Claros/MG" },
-      { name: "description", content: "Motos elétricas com frete grátis até 100 km de Montes Claros e pagamento na entrega." },
+      { name: "description", content: "Motos elétricas com frete grátis até 100 km de Montes Claros, Anápolis e Luís Eduardo Magalhães e pagamento na entrega." },
       { property: "og:site_name", content: "Lima Multimarcas" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

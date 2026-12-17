@@ -5,10 +5,10 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { isPhone, isValidCpf, onlyDigits, phoneDigits } from "./format";
 import {
-  AWAITING_PIX, depositForDelivery, freightFor, installmentPlan, maskCpfPublic, newOrderNumber, newToken, paymentAvailability, sanitizeRates, timingSafeEqualStr,
-  type FreightMode, type InstallmentRates, type PaymentMethod,
+  AWAITING_PIX, depositForDelivery, freightFromDepots, installmentPlan, maskCpfPublic, newOrderNumber, newToken, paymentAvailability, sanitizeRates, timingSafeEqualStr,
+  type DepotKms, type FreightMode, type InstallmentRates, type PaymentMethod,
 } from "./order-rules";
-import { getProduct } from "@/data/products";
+import { getProduct, productDepots } from "@/data/products";
 
 function publicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
@@ -70,19 +70,19 @@ const shippingSettings = (s: { free_shipping_radius_km: unknown; road_factor: un
 });
 
 export const quoteShipping = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ cep: z.string().regex(/^\d{5}-?\d{3}$/) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ cep: z.string().regex(/^\d{5}-?\d{3}$/), productSlug: z.string().max(60).optional() }).parse(d))
   .handler(async ({ data }) => {
     const { getSettings } = await import("./store.server");
     const { computeQuote, ShippingError } = await import("./shipping");
     const s = await getSettings();
-    try { return { ok: true as const, quote: await computeQuote(data.cep, shippingSettings(s)) }; }
+    try { return { ok: true as const, quote: await computeQuote(data.cep, shippingSettings(s), data.productSlug) }; }
     catch (e) { return { ok: false as const, error: e instanceof ShippingError ? e.message : "Não conseguimos calcular o frete agora." }; }
   });
 
 // ---------- Localização aproximada pelo IP ----------
 
-/** `storeSlug`: loja do grupo mais próxima do visitante. */
-export type VisitorLocation = { city: string; uf: string; distanceKm: number | null; warehouseKm: number | null; freightCents: number | null; mode: FreightMode; codAvailable: boolean; storeSlug: string };
+/** `storeSlug`: galpão (loja) mais perto do visitante. `depotKms`: km de cada galpão, para calcular o frete de cada modelo. */
+export type VisitorLocation = { city: string; uf: string; distanceKm: number | null; depotKms: DepotKms; freightCents: number | null; mode: FreightMode; codAvailable: boolean; storeSlug: string };
 type CfGeo = { city?: string; regionCode?: string; country?: string; latitude?: string | number; longitude?: string | number };
 
 const geoCache = new Map<string, { at: number; place: import("./shipping").IpPlace | null }>();
@@ -114,14 +114,14 @@ export const getVisitorLocation = createServerFn({ method: "GET" }).handler(asyn
 
 /** Loja mais perto, distância e frete para uma coordenada aproximada. */
 async function locationFor(city: string, uf: string, lat: number, lon: number): Promise<VisitorLocation> {
-  const { storesByDistance, warehouseRoadKm } = await import("./shipping");
+  const { depotRoadKms } = await import("./shipping");
   const { getSettings } = await import("./store.server");
+  const { depotSlugs, mainStore } = await import("@/config/store");
   const s = shippingSettings(await getSettings());
-  const near = storesByDistance({ lat, lon })[0]!;
-  const distanceKm = Math.round(near.km * s.road_factor);
-  const warehouseKm = warehouseRoadKm({ lat, lon }, s.road_factor);
-  const { mode, freightCents } = freightFor(warehouseKm, s);
-  return { city, uf, distanceKm, warehouseKm, freightCents, mode, codAvailable: distanceKm <= s.pay_on_delivery_max_km, storeSlug: near.store.slug };
+  const depotKms = depotRoadKms({ lat, lon }, s.road_factor);
+  const { depot, km, mode, freightCents } = freightFromDepots(depotKms, depotSlugs, s);
+  const distanceKm = km ?? 0;
+  return { city, uf, distanceKm, depotKms, freightCents, mode, codAvailable: distanceKm <= s.pay_on_delivery_max_km, storeSlug: depot ?? mainStore.slug };
 }
 
 /**
@@ -198,11 +198,13 @@ export const createOrder = createServerFn({ method: "POST" })
 
     const s = await srv.getSettings();
     const asaas = await srv.asaasConfig(s);
-    const quote = await computeQuote(data.delivery.cep, shippingSettings(s)).catch(() => null);
+    const quote = await computeQuote(data.delivery.cep, shippingSettings(s), product.slug).catch(() => null);
     if (data.delivery.method === "full" && (!quote || quote.mode === "unknown")) return fail("Não conseguimos calcular a entrega para esse CEP. Escolha retirar na loja.");
-    const storeSlug = data.delivery.method === "pickup"
-      ? (getStore(data.delivery.storeSlug)?.slug ?? quote?.storeSlug ?? mainStore.slug)
-      : (quote?.storeSlug ?? mainStore.slug);
+    // Retirada e entrega saem de um galpão que tenha o modelo.
+    const depotsWithStock = productDepots(product.slug);
+    const storeSlug = data.delivery.method === "pickup" && depotsWithStock.includes(data.delivery.storeSlug ?? "")
+      ? data.delivery.storeSlug!
+      : (quote?.storeSlug ?? depotsWithStock[0] ?? mainStore.slug);
 
     const avail = paymentAvailability({
       pixEnabled: s.pix_enabled, cardEnabled: s.card_enabled, codEnabled: s.cod_enabled, gatewayReady: asaas.ready,

@@ -1,13 +1,17 @@
 import { onlyDigits } from "./format";
-import { freightFor, type FreightMode, type ShippingSettings } from "./order-rules";
-import { mainStore, stores, warehouse, type GroupStore } from "@/config/store";
+import { freightFromDepots, nearestDepot, type DepotKms, type FreightMode, type ShippingSettings } from "./order-rules";
+import { productDepots } from "@/data/products";
+import { depotSlugs, depots, mainStore, stores, type GroupStore } from "@/config/store";
 
 export type CepAddress = { cep: string; street: string; district: string; city: string; uf: string };
 export type Coords = { lat: number; lon: number };
-/** `storeSlug`: loja do grupo mais próxima (retirada e pague na entrega). `warehouseKm`: do galpão, base do frete. `coords`: do CEP, para ordenar as lojas na tela. */
+/**
+ * `distanceKm` e `storeSlug`: galpão mais perto que tem o modelo (base do frete, do pague na entrega e da retirada).
+ * `depotKms`: km de cada galpão, para recalcular o frete de outros modelos. `coords`: do CEP, para ordenar as lojas na tela.
+ */
 export type ShippingQuote = {
   address: CepAddress; distanceKm: number | null; mode: FreightMode; freightCents: number | null; withinPayOnDelivery: boolean;
-  warehouseKm: number | null;
+  depotKms: DepotKms | null;
   storeSlug: string; coords: Coords | null;
 };
 
@@ -108,19 +112,24 @@ export function storesByDistance(from: Coords, list: GroupStore[] = stores): { s
 }
 export const nearestStore = (from: Coords | null) => (from ? storesByDistance(from)[0]!.store : mainStore);
 
-/** Km por estrada (aproximado) do galpão até o cliente: base do frete. */
-export const warehouseRoadKm = (to: Coords, roadFactor: number) => Math.round(haversineKm(warehouse, to) * roadFactor);
+/** Km por estrada (aproximado: linha reta × fator) de cada galpão até o cliente. */
+export const depotRoadKms = (to: Coords, roadFactor: number): DepotKms =>
+  Object.fromEntries(depots.map((d) => [d.slug, Math.round(haversineKm({ lat: d.lat, lon: d.lon }, to) * roadFactor)]));
 
-/** Cálculo completo (usado no servidor): o frete parte do galpão; a loja sugerida é a mais próxima do CEP. */
-export async function computeQuote(cep: string, s: ShippingSettings, f: typeof fetch = fetch): Promise<ShippingQuote> {
+/**
+ * Cálculo completo (usado no servidor). A entrega sai do galpão mais perto do CEP entre os que têm o modelo
+ * (`productSlug`; sem ele, qualquer galpão).
+ */
+export async function computeQuote(cep: string, s: ShippingSettings, productSlug?: string, f: typeof fetch = fetch): Promise<ShippingQuote> {
   const address = await lookupCep(cep, f);
   const coords = await coordsFor(address, f);
-  const near = coords ? storesByDistance(coords)[0]! : null;
-  const distanceKm = near ? Math.round(near.km * s.road_factor) : null;
-  const warehouseKm = coords ? warehouseRoadKm(coords, s.road_factor) : null;
-  const { mode, freightCents } = freightFor(warehouseKm, s);
+  const allowed = productSlug ? productDepots(productSlug) : [...depotSlugs];
+  const depotKms = coords ? depotRoadKms(coords, s.road_factor) : null;
+  const near = nearestDepot(depotKms, allowed);
+  const { mode, freightCents } = freightFromDepots(depotKms, allowed, s);
+  const distanceKm = near?.km ?? null;
   return {
-    address, distanceKm, warehouseKm, mode, freightCents, withinPayOnDelivery: distanceKm != null && distanceKm <= s.pay_on_delivery_max_km,
-    storeSlug: near?.store.slug ?? mainStore.slug, coords,
+    address, distanceKm, mode, freightCents, withinPayOnDelivery: distanceKm != null && distanceKm <= s.pay_on_delivery_max_km,
+    depotKms, storeSlug: near?.slug ?? allowed[0] ?? mainStore.slug, coords,
   };
 }

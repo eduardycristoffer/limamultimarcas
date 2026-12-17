@@ -431,9 +431,9 @@ function ShippingTab({ s }: { s: S }) {
   return (
     <Box title="Frete e loja">
       <div className="grid gap-3 sm:grid-cols-2">
-        <F id="r" label="Raio de frete grátis (km de Montes Claros)"><input id="r" inputMode="decimal" value={radius} onChange={(e) => setRadius(e.target.value)} className={adminInput} /></F>
+        <F id="r" label="Raio de frete grátis (km de cada galpão)"><input id="r" inputMode="decimal" value={radius} onChange={(e) => setRadius(e.target.value)} className={adminInput} /></F>
         <F id="rf" label="Fator de estrada" hint="Linha reta × este número ≈ distância por estrada."><input id="rf" inputMode="decimal" value={factor} onChange={(e) => setFactor(e.target.value)} className={adminInput} /></F>
-        <F id="ex" label="Preço por km rodado (R$)" hint="Fora do raio grátis, cobra todos os km, ida e volta, saindo de Montes Claros. Vazio = a combinar."><input id="ex" inputMode="decimal" value={extra} onChange={(e) => setExtra(e.target.value)} className={adminInput} /></F>
+        <F id="ex" label="Preço por km rodado (R$)" hint="Fora do raio grátis, cobra todos os km, ida e volta, saindo do galpão mais perto que tem a moto (Montes Claros, Anápolis ou Luís Eduardo Magalhães). Vazio = a combinar."><input id="ex" inputMode="decimal" value={extra} onChange={(e) => setExtra(e.target.value)} className={adminInput} /></F>
         <F id="eta" label="Prazo de entrega (texto)"><input id="eta" value={eta} onChange={(e) => setEta(e.target.value)} className={adminInput} /></F>
         <F id="ck" label="Limite de km do pagar na entrega"><input id="ck" inputMode="decimal" value={codKm} onChange={(e) => setCodKm(e.target.value)} className={adminInput} /></F>
         <F id="wa" label="WhatsApp da loja" hint="Com 55 + DDD, ex.: 5538999999999. Vazio esconde os botões."><input id="wa" inputMode="tel" value={wa} onChange={(e) => setWa(e.target.value)} className={adminInput} /></F>

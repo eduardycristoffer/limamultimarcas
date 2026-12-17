@@ -1,6 +1,7 @@
 // Para onde o cliente quer receber: começa pela cidade do IP (aproximada) e vira exata quando ele digita o CEP.
-import { useSyncExternalStore } from "react";
-import type { FreightMode } from "./order-rules";
+import { useMemo, useSyncExternalStore } from "react";
+import { freightFromDepots, nearestDepot, type DepotKms, type FreightMode } from "./order-rules";
+import { productDepots } from "@/data/products";
 import type { ShippingQuote } from "./shipping";
 import { getVisitorLocation, locateByCoords, useSettings, waLink } from "./api";
 import { parseGeoJs, parseIpApiCo, parseIpWho, type IpPlace } from "./shipping";
@@ -10,16 +11,16 @@ export type DeliveryLocation = {
   source: "ip" | "cep";
   city: string; uf: string; cep?: string; street?: string; district?: string;
   distanceKm: number | null; mode: FreightMode; codAvailable: boolean;
-  /** Km do galpão e valor do frete (base do preço fora do raio grátis). */
-  warehouseKm?: number | null; freightCents?: number | null;
+  /** Km de cada galpão até o cliente: com eles o frete é calculado por modelo (useFreight). `mode`/`freightCents` valem para o galpão mais perto. */
+  depotKms?: DepotKms; freightCents?: number | null;
   /** Loja do grupo mais próxima. */
   storeSlug?: string;
   /** Quando foi calculada (ms). Cálculo velho é descartado: o frete depende das regras do painel. */
   at?: number;
 };
 
-// "2": o frete passou a ser medido do galpão; quem tinha o cálculo antigo salvo recalcula.
-const KEY = "lima:local2";
+// "3": o frete passou a sair do galpão mais perto que tem o modelo; quem tinha o cálculo antigo salvo recalcula.
+const KEY = "lima:local3";
 let current: DeliveryLocation | null = null;
 let started = false;
 const subs = new Set<() => void>();
@@ -45,7 +46,7 @@ export function setDeliveryLocation(input: DeliveryLocation | null) {
 export function locationFromQuote(q: ShippingQuote): DeliveryLocation {
   return {
     source: "cep", cep: q.address.cep, city: q.address.city, uf: q.address.uf, street: q.address.street, district: q.address.district,
-    distanceKm: q.distanceKm, warehouseKm: q.warehouseKm, freightCents: q.freightCents, mode: q.mode, codAvailable: q.withinPayOnDelivery, storeSlug: q.storeSlug,
+    distanceKm: q.distanceKm, ...(q.depotKms ? { depotKms: q.depotKms } : {}), freightCents: q.freightCents, mode: q.mode, codAvailable: q.withinPayOnDelivery, storeSlug: q.storeSlug,
   };
 }
 
@@ -109,6 +110,25 @@ export const placeLabel = (l: DeliveryLocation) => `${l.city} - ${l.uf}`;
 export function useNearestStore(): GroupStore {
   const loc = useDeliveryLocation();
   return getStore(loc?.storeSlug) ?? mainStore;
+}
+
+/** Frete deste modelo para a localização do cliente: sai do galpão mais perto que tem o modelo. null = localização desconhecida. */
+export function useFreight(slug: string) {
+  const s = useSettings();
+  const loc = useDeliveryLocation();
+  return useMemo(() => {
+    if (!loc) return null;
+    if (!loc.depotKms) return { mode: loc.mode, freightCents: loc.freightCents ?? null, depot: null as string | null, km: loc.distanceKm };
+    return freightFromDepots(loc.depotKms, productDepots(slug), s);
+  }, [loc, s, slug]);
+}
+
+/** Galpão (loja) mais perto do cliente que tem o modelo: onde ele retira e de onde sai a entrega. */
+export function useNearestStoreFor(slug: string): GroupStore {
+  const loc = useDeliveryLocation();
+  const allowed = productDepots(slug);
+  const near = nearestDepot(loc?.depotKms, allowed);
+  return getStore(near?.slug) ?? getStore(allowed[0]) ?? mainStore;
 }
 
 /** Link do WhatsApp da loja mais próxima (ou do número geral do painel). null = sem número cadastrado. */

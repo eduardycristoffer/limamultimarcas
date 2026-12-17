@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { cardPlan, useSettings, type LiveProduct } from "@/lib/api";
-import { useDeliveryLocation } from "@/lib/location";
+import { useFreight } from "@/lib/location";
 import { cn } from "@/lib/utils";
 import { HotBadge } from "./Chrome";
 import { ColorDots } from "./ColorPicker";
@@ -9,7 +9,7 @@ import { Price, moneyCents } from "./Price";
 /** Card de produto limpo, estilo loja Apple: foto grande, nome, cores e preço. */
 export function ProductTile({ p, rail = false }: { p: LiveProduct; rail?: boolean }) {
   const s = useSettings();
-  const loc = useDeliveryLocation();
+  const freight = useFreight(p.slug);
   const plan = cardPlan(p, s);
   const max = plan[plan.length - 1];
   const codOn = s.cod_enabled && (s.deposit_cents === 0 || s.deposit_available);
@@ -41,8 +41,8 @@ export function ProductTile({ p, rail = false }: { p: LiveProduct; rail?: boolea
             <div className="mt-2 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] font-semibold">
               {p.stock <= 3 && <span className="text-primary">Só {p.stock === 1 ? "resta 1" : `restam ${p.stock}`}</span>}
               {codOn && <span className="text-primary">Pague na entrega</span>}
-              {loc?.mode === "free" && <span className="text-success-strong">Frete grátis</span>}
-              {loc?.mode === "paid" && loc.freightCents != null && <span className="text-muted-foreground">+ frete {moneyCents(loc.freightCents)}</span>}
+              {freight?.mode === "free" && <span className="text-success-strong">Frete grátis</span>}
+              {freight?.mode === "paid" && freight.freightCents != null && <span className="text-muted-foreground">+ frete {moneyCents(freight.freightCents)}</span>}
             </div>
           )}
         </div>

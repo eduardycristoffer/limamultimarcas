@@ -15,7 +15,8 @@ import { cardPlan, catalogQuery, createOrder, quoteShipping, settingsQuery, useP
 import { depositForDelivery, paymentAvailability, type PaymentMethod } from "@/lib/order-rules";
 import { locationFromQuote, setDeliveryLocation, useDeliveryLocation, useNearestStore } from "@/lib/location";
 import { fbIds, getConsent, track } from "@/lib/meta-pixel";
-import { getStore, stores, storeAddressLine } from "@/config/store";
+import { depotsText, getStore, mainStore, stores, storeAddressLine } from "@/config/store";
+import { productDepots } from "@/data/products";
 import { cn } from "@/lib/utils";
 import { flush, logEvent, saveLead } from "@/lib/visitor";
 
@@ -162,8 +163,10 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
   // O que o cliente vai pagar no total: no cartão parcelado, o total da parcela escolhida.
   const finalTotal = cardPick ? cardPick.totalCents : total;
   // Lojas para retirada: da mais perto do CEP para a mais longe.
-  const pickupList = useMemo(() => (quote?.coords ? storesByDistance(quote.coords).map((x) => x.store) : stores), [quote]);
-  const chosenStore = getStore(pickupStore) ?? getStore(quote?.storeSlug) ?? near;
+  // Só os galpões que têm este modelo (é onde há estoque).
+  const stockStores = useMemo(() => stores.filter((st) => productDepots(p.slug).includes(st.slug)), [p.slug]);
+  const pickupList = useMemo(() => (quote?.coords ? storesByDistance(quote.coords, stockStores).map((x) => x.store) : stockStores), [quote, stockStores]);
+  const chosenStore = stockStores.find((st) => st.slug === pickupStore) ?? stockStores.find((st) => st.slug === quote?.storeSlug) ?? stockStores.find((st) => st.slug === near.slug) ?? stockStores[0] ?? mainStore;
   // Quem veio por "Comprar e pagar na entrega" já chega com a opção marcada.
   useEffect(() => { if (step === 2 && preferCod && !payment && avail[codMethodForDelivery].ok) setPayment(codMethodForDelivery); }, [step, preferCod, payment, avail, codMethodForDelivery]);
 
@@ -172,7 +175,7 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
     if (onlyDigits(m).length !== 8) { setQuote(null); return; }
     setCepState("loading"); setQuote(null); setCepError("");
     try {
-      const r = await quoteShipping(m);
+      const r = await quoteShipping(m, p.slug);
       if (!r.ok) { setCepError(r.error); setCepState("error"); return; }
       const a = r.quote.address;
       setValue("street", a.street, { shouldValidate: !!a.street }); setValue("district", a.district); setValue("city", a.city); setValue("uf", a.uf);
@@ -295,7 +298,7 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
                   <F label="Número" id="number" className="col-span-2"><input id="number" inputMode="numeric" className={input} {...register("number")} /><Err k="number" /></F>
                   <F label="Complemento (opcional)" id="complement" className="col-span-4"><input id="complement" className={input} {...register("complement")} /></F>
                   <F label="Bairro" id="district" className="col-span-6"><input id="district" className={input} {...register("district")} /><Err k="district" /></F>
-                  <p className="col-span-6 flex items-center gap-1.5 text-[14px] text-muted-foreground"><MapPin className="h-4 w-4 shrink-0" />{quote.address.city} - {quote.address.uf}{quote.distanceKm != null && (quote.distanceKm <= 3 ? " · na cidade de uma das nossas lojas" : ` · a ~${quote.distanceKm} km da loja mais perto`)}</p>
+                  <p className="col-span-6 flex items-center gap-1.5 text-[14px] text-muted-foreground"><MapPin className="h-4 w-4 shrink-0" />{quote.address.city} - {quote.address.uf}{quote.distanceKm != null && (quote.distanceKm <= 3 ? " · na cidade da nossa loja" : ` · a ~${quote.distanceKm} km de ${getStore(quote.storeSlug)?.city ?? "nossa loja"}`)}</p>
                   <p className="col-span-6 text-[13px] text-muted-foreground">Este endereço vai na sua nota fiscal.</p>
                 </div>
 
@@ -303,8 +306,8 @@ function CheckoutFlow({ p, qty, color, preferCod: preferCodInitial }: { p: LiveP
                 <div role="radiogroup" aria-label="Forma de entrega" className="space-y-2.5">
                   <Option checked={delivery === "full"} disabled={!fullOk} onSelect={() => setDelivery("full")} icon={<Truck className="h-5 w-5" strokeWidth={1.75} />}
                     title="Receber no meu endereço"
-                    desc={fullOk ? (quote.mode === "unknown" ? "" : quote.mode === "arrange" ? `Fora do raio de ${s.free_shipping_radius_km} km de Montes Claros: frete combinado com a loja`
-                      : quote.mode === "paid" ? `Chega ${s.delivery_estimate_text} em ${quote.address.city}. Frete de ${moneyCents(s.extra_km_price_cents ?? 0)} por km rodado, ida e volta (~${quote.warehouseKm} km de Montes Claros)`
+                    desc={fullOk ? (quote.mode === "unknown" ? "" : quote.mode === "arrange" ? `Fora do raio de ${s.free_shipping_radius_km} km de ${depotsText(productDepots(p.slug))}: frete combinado com a loja`
+                      : quote.mode === "paid" ? `Chega ${s.delivery_estimate_text} em ${quote.address.city}. Frete de ${moneyCents(s.extra_km_price_cents ?? 0)} por km rodado, ida e volta (~${quote.distanceKm} km de ${getStore(quote.storeSlug)?.city ?? "nossa loja"})`
                       : `Chega ${s.delivery_estimate_text} em ${quote.address.city}`) : "Indisponível para este CEP"}
                     right={fullOk ? (quote.mode === "free" ? <span className="font-semibold text-success-strong">Grátis</span> : quote.freightCents != null ? moneyCents(quote.freightCents) : <span className="text-[13px]">A combinar</span>) : null} />
                   <Option checked={delivery === "pickup"} onSelect={() => setDelivery("pickup")} icon={<Store className="h-5 w-5" strokeWidth={1.75} />} title="Retirar na loja"

@@ -1,3 +1,4 @@
+import { depotSlugs } from "@/config/store";
 // Conteúdo das motos. Preço, estoque e link do cartão vêm do banco (painel /admin → Produtos).
 // Ficha técnica: SOMENTE dados confirmados pela loja. Para acrescentar, edite `specs`.
 
@@ -26,6 +27,10 @@ export type Product = {
   reviews?: MarketplaceReviews;
   /** Mostra na página as avaliações das lojas no Google (src/data/google-reviews.ts). */
   storeReviews?: boolean;
+  /** Galpões (slugs de `depots`) que têm o modelo. Ausente = os três. Define de onde sai o frete e onde se retira. */
+  depots?: string[];
+  /** Aviso sob as cores (ex.: foto só de uma cor). */
+  colorNote?: string;
 };
 
 export type ProductColor = { name: string; hex: string; photos?: string[] };
@@ -286,6 +291,54 @@ export const products: Product[] = [
     badges: [{ icon: "seat", label: "2 lugares" }, { icon: "leaf", label: "Zero gasolina" }],
     specs: [{ label: "Pedais", value: "Sim" }, { label: "Lugares", value: "2, com encosto" }],
   }),
+  // ---------- Bikes elétricas novas (dados passados pelo dono; foto por cor em /img/novos/<slug>/<cor>/) ----------
+  bike({
+    slug: "bike-blulory-800w", name: "Bike Elétrica Blulory 800W", title: "Bicicleta Elétrica Blulory 800W Bateria de Chumbo Até 45 km Quadro de Alumínio",
+    category: "Bicicletas elétricas", depots: ["montes-claros"],
+    cores: [{ name: "Azul", hex: "#3d6fc9", dir: "azul", n: 1 }, { name: "Rosa", hex: "#ec7fae", dir: "rosa", n: 1 }],
+    highlights: ["Motor de 800 W", "Até 45 km de autonomia", "Velocidade de até 32 km/h", "Quadro de alumínio", "Cesta dianteira"],
+    badges: [{ icon: "zap", label: "800 W" }, { icon: "battery", label: "Até 45 km" }, { icon: "basket", label: "Cesta" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [
+      { label: "Marca", value: "Blulory" }, { label: "Potência do motor", value: "800 W" }, { label: "Bateria", value: "Chumbo" },
+      { label: "Autonomia", value: "Até 45 km" }, { label: "Velocidade máxima", value: "Até 32 km/h" }, { label: "Quadro", value: "Alumínio" },
+    ],
+  }),
+  bike({
+    slug: "ibike-600w", name: "iBike 600W", title: "Bicicleta Elétrica iBike 600W Bateria de Lítio 48V 24Ah Até 60 km Painel Digital",
+    category: "Bicicletas elétricas",
+    cores: [{ name: "Vermelha", hex: "#d92b2b", dir: "vermelha", n: 1 }, { name: "Branca", hex: "#f4f4f4", dir: "vermelha", n: 1 }, { name: "Preta", hex: "#1c1c1e", dir: "vermelha", n: 1 }],
+    colorNote: "A foto é da cor vermelha. A branca e a preta são o mesmo modelo, só muda a cor.",
+    highlights: ["Motor de 600 W", "Bateria de lítio 48 V 24 Ah", "Até 60 km de autonomia", "Painel digital", "Ligação por NFC", "Alarme antifurto", "Quadro de alumínio"],
+    badges: [{ icon: "zap", label: "600 W" }, { icon: "battery", label: "Até 60 km" }, { icon: "basket", label: "Cesta" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [
+      { label: "Marca", value: "iBike" }, { label: "Potência do motor", value: "600 W" }, { label: "Bateria", value: "Lítio 48 V 24 Ah" },
+      { label: "Autonomia", value: "Até 60 km" }, { label: "Quadro", value: "Alumínio" }, { label: "Painel", value: "Digital" },
+      { label: "Ligação", value: "Por NFC" }, { label: "Alarme", value: "Antifurto" },
+    ],
+  }),
+  bike({
+    slug: "bike-goat-1000w-v8-pro", name: "Bike Goat 1000W V8 Pro", title: "Bicicleta Elétrica Goat 1000W V8 Pro Freio a Disco Suspensão Reforçada Câmbio Shimano",
+    category: "Bicicletas elétricas",
+    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 1 }, { name: "Prata", hex: "#b8bcc2", dir: "prata", n: 1 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 1 }],
+    highlights: ["Motor de 1.000 W", "Bateria 48 V 24 Ah", "Até 50 km de autonomia", "Freios a disco", "Suspensão reforçada", "Passador de marcha Shimano", "Rodas de liga leve", "Ligação por NFC"],
+    badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 50 km" }, { icon: "disc", label: "Freio a disco" }, { icon: "leaf", label: "Zero gasolina" }],
+    specs: [
+      { label: "Marca", value: "Goat" }, { label: "Modelo", value: "V8 Pro" }, { label: "Potência do motor", value: "1.000 W" }, { label: "Quadro", value: "Alumínio" },
+      { label: "Bateria", value: "48 V 24 Ah" }, { label: "Autonomia", value: "Até 50 km" }, { label: "Freios", value: "A disco" }, { label: "Suspensão", value: "Reforçada" },
+      { label: "Passador de marcha", value: "Shimano" }, { label: "Rodas", value: "Liga leve" }, { label: "Ligação", value: "Por NFC" },
+    ],
+  }),
+  bike({
+    slug: "bike-4e-1000w", name: "Bike Elétrica 4E 1000W", title: "Bicicleta Elétrica 4E Quatro E 1000W Bateria de Lítio 48V 20Ah Até 50 km Painel Digital",
+    category: "Bicicletas elétricas",
+    cores: [{ name: "Branca", hex: "#f4f4f4", dir: "branca", n: 2 }, { name: "Cinza", hex: "#8b8e93", dir: "cinza", n: 2 }, { name: "Preta", hex: "#1c1c1e", dir: "preta", n: 2 }],
+    highlights: ["Motor de 1.000 W", "Bateria de lítio 48 V 20 Ah", "Até 50 km de autonomia", "Painel digital", "Alarme", "Cesta dianteira", "Banco com encosto"],
+    badges: [{ icon: "zap", label: "1.000 W" }, { icon: "battery", label: "Até 50 km" }, { icon: "basket", label: "Cesta" }, { icon: "seat", label: "Encosto" }],
+    specs: [
+      { label: "Marca", value: "4E (Quatro E)" }, { label: "Potência do motor", value: "1.000 W" }, { label: "Bateria", value: "Lítio 48 V 20 Ah" },
+      { label: "Autonomia", value: "Até 50 km" }, { label: "Painel", value: "Digital" }, { label: "Alarme", value: "Sim" },
+    ],
+  }),
 ];
 
 /** Modelo novo com as fotos da loja: still de estúdio (01) + 5 fotos reais (02 a 06). Preço e estoque vêm do banco. */
@@ -299,4 +352,17 @@ function novo(d: Pick<Product, "slug" | "name" | "title" | "category" | "color" 
   };
 }
 
+/** Modelo novo com fotos por cor (/img/novos/<slug>/<dir>/NN.jpg). Preço e estoque vêm do banco. */
+function bike(d: Omit<Product, "price" | "condition" | "stock" | "badge" | "images" | "colors" | "color"> & { cores: { name: string; hex: string; dir: string; n: number }[] }): Product {
+  const { cores, ...rest } = d;
+  const colors: ProductColor[] = cores.map((c) => ({
+    name: c.name, hex: c.hex,
+    photos: Array.from({ length: c.n }, (_, i) => `/img/novos/${d.slug}/${c.dir}/${String(i + 1).padStart(2, "0")}.jpg`),
+  }));
+  const first = colors[0]!.photos![0]!;
+  return { ...rest, price: 0, condition: "Novo", stock: 0, badge: "Novidade", color: colors[0]!.name, images: { white: first, studio: first, street: colors[0]!.photos![1] ?? first }, colors };
+}
+
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
+/** Galpões que têm o modelo (todos, quando o cadastro não restringe). */
+export const productDepots = (slug: string): string[] => getProduct(slug)?.depots ?? [...depotSlugs];

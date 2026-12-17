@@ -1,5 +1,6 @@
 // Única porta de dados/pagamento do front. Tudo passa pelas funções do servidor.
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { products as staticProducts, type Product } from "@/data/products";
 import { paymentConfig, shippingConfig, store } from "@/config/store";
 import {
@@ -33,7 +34,8 @@ export function mergeCatalog(items: CatalogItem[]): LiveProduct[] {
   });
 }
 
-export function useProducts() { return mergeCatalog(useSuspenseQuery(catalogQuery).data); }
+/** Memoizado: sem isso a lista é nova a cada render e os efeitos que dependem dela (checkout) entram em laço. */
+export function useProducts() { const data = useSuspenseQuery(catalogQuery).data; return useMemo(() => mergeCatalog(data), [data]); }
 export function useSettings() { return useSuspenseQuery(settingsQuery).data; }
 
 /** Parcelamento no cartão (só com o cartão ligado e o Asaas conectado). */
@@ -44,7 +46,7 @@ export function cardPlan(p: LiveProduct, s: PublicSettings): Installment[] {
 
 export async function listProducts() { return mergeCatalog(await getCatalog()); }
 export async function getProductBySlug(slug: string) { return (await listProducts()).find((p) => p.slug === slug) ?? null; }
-export const quoteShipping = (cep: string) => quoteShippingFn({ data: { cep } });
+export const quoteShipping = (cep: string, productSlug?: string) => quoteShippingFn({ data: productSlug ? { cep, productSlug } : { cep } });
 export const createOrder = (input: CreateOrderInput) => createOrderFn({ data: input });
 export const getOrderPublic = (orderNumber: string, token: string) => getOrderPublicFn({ data: { orderNumber, token } });
 export const getVisitorLocation = () => getVisitorLocationFn();

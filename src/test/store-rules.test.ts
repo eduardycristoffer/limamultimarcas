@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { freightFor, mapAsaasEvent, canTransition, paymentAvailability, parseAsaasWebhook, type PaymentContext } from "@/lib/order-rules";
 import { computeQuote, haversineKm, isPublicIp, nearestStore, parseGeoJs, storesByDistance } from "@/lib/shipping";
-import { stores, warehouse } from "@/config/store";
+import { depots, stores } from "@/config/store";
 import { isValidCpf, money } from "@/lib/format";
 
 const ship = { free_shipping_radius_km: 100, road_factor: 1.2, pay_on_delivery_max_km: 100, extra_km_price_cents: null };
@@ -12,15 +12,28 @@ describe("frete", () => {
   it("acima de 100 km cobra todos os km, ida e volta", () => expect(freightFor(150, { ...ship, extra_km_price_cents: 60 })).toEqual({ mode: "paid", freightCents: 18000 }));
   it("com preço por km, dentro de 100 km continua grátis", () => expect(freightFor(100, { ...ship, extra_km_price_cents: 60 })).toEqual({ mode: "free", freightCents: 0 }));
   it("sem distância é desconhecido", () => expect(freightFor(null, ship).mode).toBe("unknown"));
-  it("sugere a loja mais perto, mas mede o frete do galpão em Montes Claros", async () => {
-    const dest = { lat: -15.33, lon: -49.12 }; // perto de Goianésia
+  it("a entrega sai do galpão mais perto do cliente (Anápolis, Montes Claros ou Luís Eduardo Magalhães)", async () => {
+    const dest = { lat: -15.33, lon: -49.12 }; // perto de Goianésia, GO
     const f = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("viacep") ? { localidade: "X", uf: "GO" } : { location: { coordinates: { latitude: dest.lat, longitude: dest.lon } } })));
-    const q = await computeQuote("76380-000", ship, f as unknown as typeof fetch);
-    const goianesia = stores.find((x) => x.slug === "goianesia")!;
-    expect(q.storeSlug).toBe("goianesia");
-    expect(q.distanceKm).toBe(Math.round(haversineKm({ lat: goianesia.lat, lon: goianesia.lon }, dest) * 1.2));
-    expect(q.warehouseKm).toBe(Math.round(haversineKm(warehouse, dest) * 1.2));
-    expect(q.mode).toBe("arrange"); // perto de uma loja, mas longe de Montes Claros
+    const q = await computeQuote("76380-000", ship, undefined, f as unknown as typeof fetch);
+    const anapolis = depots.find((x) => x.slug === "anapolis")!;
+    expect(q.storeSlug).toBe("anapolis");
+    expect(q.distanceKm).toBe(Math.round(haversineKm({ lat: anapolis.lat, lon: anapolis.lon }, dest) * 1.2));
+    expect(q.depotKms).toHaveProperty("montes-claros");
+    expect(q.mode).toBe("arrange"); // ~135 km de Anápolis, fora do raio, sem preço por km
+    const pago = await computeQuote("76380-000", { ...ship, extra_km_price_cents: 60 }, undefined, f as unknown as typeof fetch);
+    expect(pago.freightCents).toBe(Math.round(pago.distanceKm! * 2 * 60));
+  });
+  it("modelo que só tem estoque em MG sai sempre de Montes Claros", async () => {
+    const dest = { lat: -16.33, lon: -48.95 }; // Anápolis
+    const f = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("viacep") ? { localidade: "Anápolis", uf: "GO" } : { location: { coordinates: { latitude: dest.lat, longitude: dest.lon } } })));
+    const q = await computeQuote("75020-010", { ...ship, extra_km_price_cents: 60 }, "bike-blulory-800w", f as unknown as typeof fetch);
+    expect(q.storeSlug).toBe("montes-claros");
+    expect(q.mode).toBe("paid");
+    expect(q.distanceKm).toBeGreaterThan(500);
+    const livre = await computeQuote("75020-010", { ...ship, extra_km_price_cents: 60 }, "cappuccino", f as unknown as typeof fetch);
+    expect(livre.storeSlug).toBe("anapolis");
+    expect(livre.mode).toBe("free");
   });
 });
 

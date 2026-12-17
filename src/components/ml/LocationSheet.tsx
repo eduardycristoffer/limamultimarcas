@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import { depotsText } from "@/config/store";
 import { Loader2, MapPin, Navigation } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { maskCep } from "@/lib/format";
@@ -66,7 +67,7 @@ function LocationForm({ onDone }: { onDone: () => void }) {
       </form>
       {state.status === "error" && <p className="mt-2 text-sm text-destructive" role="alert">{state.error}</p>}
       <a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm text-link">Não sei meu CEP</a>
-      <p className="mt-4 text-xs text-muted-foreground">Frete grátis até {s.free_shipping_radius_km} km de Montes Claros. Mais longe, {freightBeyondText(s.extra_km_price_cents)}.</p>
+      <p className="mt-4 text-xs text-muted-foreground">Frete grátis até {s.free_shipping_radius_km} km do galpão mais perto ({depotsText()}). Mais longe, {freightBeyondText(s.extra_km_price_cents)}.</p>
     </div>
   );
 }

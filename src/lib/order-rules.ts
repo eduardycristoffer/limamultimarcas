@@ -10,7 +10,7 @@ export type ShippingSettings = {
 export type FreightMode = "free" | "paid" | "arrange" | "unknown";
 
 /**
- * Frete da entrega. `roadKm` = km por estrada do galpão (Montes Claros) até o cliente.
+ * Frete da entrega. `roadKm` = km por estrada do galpão mais perto do cliente (que tenha a moto).
  * Até o raio é grátis; passando dele, cobra todos os km rodados, ida e volta.
  */
 export function freightFor(roadKm: number | null, s: ShippingSettings): { mode: FreightMode; freightCents: number | null } {
@@ -20,9 +20,26 @@ export function freightFor(roadKm: number | null, s: ShippingSettings): { mode: 
   return { mode: "arrange", freightCents: null };
 }
 
+/** Km por estrada de cada galpão (slug) até o cliente. */
+export type DepotKms = Record<string, number>;
+/** Galpão mais perto do cliente entre os que têm o modelo. */
+export function nearestDepot(kms: DepotKms | null | undefined, allowed: readonly string[]): { slug: string; km: number } | null {
+  let best: { slug: string; km: number } | null = null;
+  for (const slug of allowed) {
+    const km = kms?.[slug];
+    if (km != null && Number.isFinite(km) && (!best || km < best.km)) best = { slug, km };
+  }
+  return best;
+}
+/** Frete saindo do galpão mais perto que tem o modelo. */
+export function freightFromDepots(kms: DepotKms | null | undefined, allowed: readonly string[], s: ShippingSettings) {
+  const near = nearestDepot(kms, allowed);
+  return { ...freightFor(near?.km ?? null, s), depot: near?.slug ?? null, km: near?.km ?? null };
+}
+
 /** Como explicar ao cliente o que acontece fora do raio de frete grátis. */
 export const freightBeyondText = (perKmCents: number | null) =>
-  perKmCents != null ? `o frete é de ${money(perKmCents)} por km rodado, ida e volta, saindo de Montes Claros` : "o frete é combinado com a loja";
+  perKmCents != null ? `o frete é de ${money(perKmCents)} por km rodado, ida e volta, saindo do galpão mais perto de você` : "o frete é combinado com a loja";
 
 /** `cartao_vega` só existe em pedidos antigos; os novos usam `cartao` (Asaas). */
 export type PaymentMethod = "pix" | "cartao" | "pagar_na_entrega" | "pagar_na_loja";
